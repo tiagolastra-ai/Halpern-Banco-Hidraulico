@@ -1,0 +1,126 @@
+flowchart TD
+  %% ============================================================================
+  %% DIAGRAMA DE FLUJO DE RAMA - Control individual por rama
+  %% Incluye: Represurización automática, Timeouts, Detección de fallos
+  %% ============================================================================
+
+  %% Estados de la rama
+  ESPERA["⏳ ESPERA<br/>Rama disponible<br/>- ON/OFF cerrada (NC, pin=0)<br/>- P ≈ 0 bar (o residual)<br/>- Sin ensayo asignado"]
+  
+  PLAN["📋 PLAN<br/>Plan asignado<br/>- Tipo: 6min/1h/1000h/Custom<br/>- PN y α<br/>- Pe_set calculado<br/>- Banda: ±2%<br/>- Duración objetivo"]
+  
+  WAITP["⏸️ WAIT_COLECTOR<br/>Espera presión colector<br/>P_col >= Pe_set - margen"]
+  
+  RAMP["📈 RAMPA<br/>Ajuste fino a setpoint<br/>- ON/OFF abierta (pin=1, llenando)<br/>- Proporcional ajusta colector<br/>- Alcanzar Pe_set<br/>- T < T_rampa_max"]
+  
+  CIERRE["🔒 CIERRE<br/>Aislamiento de rama<br/>- Cerrar ON/OFF (pin=0)<br/>- Rama aislada con presión<br/>- ⏱️ INICIAR CRONÓMETRO (nunca pausa)"]
+  
+  ENSAYO["▶️ ENSAYO<br/>Mantenimiento presión<br/>- ON/OFF cerrada (pin=0, aislada)<br/>- ⏱️ Cronómetro SIEMPRE activo (incluye repr.)<br/>- Monitor banda ±2%<br/>- P_rama en [Pe-δ, Pe+δ]<br/>- Log cada ΔT"]
+  
+  STABLE_CHECK["✓ Check estabilidad<br/>P en banda > 10s"]
+  
+  DROP["⚠️ CAÍDA PRESIÓN<br/>P < Pe-1.5%<br/>Histéresis activa<br/>T_hys = 3-5s<br/>⏱️ CRONÓMETRO SIGUE ACTIVO<br/>Represurización preventiva"]
+  
+  REPR["🔧 REPRESURIZACIÓN<br/>⏱️ CRONÓMETRO SIGUE ACTIVO<br/>Sin límite de intentos<br/>1. Ajustar colector a Pe*1.015<br/>2. Esperar estabilización colector<br/>3. Abrir ON/OFF rama (pin=1, llenado)<br/>4. Cerrar ON/OFF rama (pin=0, aislar)<br/>5. Verificar presión en banda<br/>6. Log detallado"]
+  
+  OVP_CHECK["⚠️ SOBREPRESIÓN<br/>P > Pe + 2%<br/>Solo ALARMA + LOG<br/>(Muy improbable)"]
+  
+  CRITICAL_LEAK["🚨 FUGA CRÍTICA<br/>P < 80% Pe<br/>(Caída ≥ 20%)<br/>ABORTAR INMEDIATO"]
+  
+  TIMEOUT_CHECK["⏱️ TIMEOUT RAMPA<br/>T_rampa > T_max"]
+  
+  OK["✅ ENSAYO OK<br/>- Tiempo cumplido<br/>- Presión en banda<br/>- Sin eventos críticos<br/>- Status: OK"]
+  
+  NOK["❌ ENSAYO NO OK<br/>Motivos:<br/>- Fuga crítica ≥20%<br/>- Timeout rampa<br/>- Error irrecuperable<br/>- Status: FAIL"]
+  
+  ABORT["🛑 ENSAYO ABORTADO<br/>- E-Stop<br/>- Operador ABORT<br/>- Falla HW crítica<br/>- Status: ABORTED"]
+  
+  INVALID["⚠️ INVALIDADO<br/>- Recuperación rechazada<br/>- Blackout prolongado<br/>- Status: INVALIDATED"]
+  
+  ENDSTATE["🔓 FINALIZACIÓN<br/>- Abrir ON/OFF (pin=1) temporalmente<br/>- Igualar presión con colector (0 bar)<br/>- Cerrar ON/OFF (pin=0)<br/>- Generar reporte<br/>- Liberar rama"]
+
+  %% ============================================================================
+  %% FLUJO PRINCIPAL - INICIO DE ENSAYO
+  %% ============================================================================
+  
+  ESPERA -->|Cmd Start<br/>Parámetros validados| PLAN
+  PLAN -->|Colector insuficiente| WAITP
+  PLAN -->|Colector OK| RAMP
+  WAITP -->|P_col >= Pe_set - margen| RAMP
+  
+  %% ============================================================================
+  %% PRESURIZACIÓN Y AISLAMIENTO
+  %% ============================================================================
+  
+  RAMP -->|Pe alcanzado| CIERRE
+  RAMP -->|T > T_rampa_max| TIMEOUT_CHECK
+  TIMEOUT_CHECK -->|Timeout| ABORT
+  
+  CIERRE -->|ON/OFF cerrada<br/>Cronómetro start| ENSAYO
+  
+  %% ============================================================================
+  %% ENSAYO EN CURSO - MONITOREO
+  %% ============================================================================
+  
+  ENSAYO -->|Ciclo 1Hz| OVP_CHECK
+  OVP_CHECK -->|P > Pe+2%<br/>sostenido| OVP_CHECK
+  OVP_CHECK -->|P OK| STABLE_CHECK
+  
+  STABLE_CHECK -->|P < 80% Pe| CRITICAL_LEAK
+  
+  STABLE_CHECK -->|P en banda| ENSAYO
+  STABLE_CHECK -->|P < Pe-1.5%<br/>T > T_hys| DROP
+  STABLE_CHECK -->|T >= T_objetivo<br/>P en banda| OK
+  
+  %% ============================================================================
+  %% REPRESURIZACIÓN
+  %% ============================================================================
+  
+  DROP --> REPR
+  REPR -->|Secuencia repr.<br/>completa| ENSAYO
+  REPR -->|Falla repr.| REPR
+  
+  CRITICAL_LEAK --> ABORT
+  
+  %% ============================================================================
+  %% ABORTOS Y FINALIZACIONES
+  %% ============================================================================
+  
+  ENSAYO -->|Operador ABORT<br/>E-Stop| ABORT
+  RAMP -->|E-Stop| ABORT
+  WAITP -->|E-Stop| ABORT
+  REPR -->|E-Stop| ABORT
+  
+  ESPERA -->|Recuperación<br/>rechazada| INVALID
+  
+  %% ============================================================================
+  %% ESTADOS FINALES
+  %% ============================================================================
+  
+  OK --> ENDSTATE
+  NOK --> ENDSTATE
+  ABORT --> ENDSTATE
+  INVALID --> ENDSTATE
+  ENDSTATE -->|Rama liberada| ESPERA
+  
+  %% ============================================================================
+  %% ESTILOS
+  %% ============================================================================
+  
+  classDef waitStyle fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+  classDef activeStyle fill:#fff9c4,stroke:#f57c00,stroke-width:2px
+  classDef runningStyle fill:#c8e6c9,stroke:#388e3c,stroke-width:2px
+  classDef errorStyle fill:#ffcdd2,stroke:#d32f2f,stroke-width:3px
+  classDef successStyle fill:#a5d6a7,stroke:#2e7d32,stroke-width:2px
+  classDef checkStyle fill:#f0f4c3,stroke:#827717,stroke-width:1px,stroke-dasharray: 5 5
+  classDef alarmStyle fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+  classDef criticalStyle fill:#ffebee,stroke:#d32f2f,stroke-width:3px
+  
+  class ESPERA,WAITP waitStyle
+  class PLAN,RAMP,CIERRE activeStyle
+  class ENSAYO,STABLE_CHECK,REPR runningStyle
+  class DROP,TIMEOUT_CHECK checkStyle
+  class OVP_CHECK alarmStyle
+  class CRITICAL_LEAK criticalStyle
+  class NOK,ABORT,INVALID errorStyle
+  class OK,ENDSTATE successStyle

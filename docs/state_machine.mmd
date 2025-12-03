@@ -1,0 +1,340 @@
+stateDiagram-v2
+  %% ============================================================================
+  %% MÁQUINA DE ESTADOS - Banco de Prueba Hidráulico (v4)
+  %% Arquitectura: 3 Threads + Región de Seguridad Transversal
+  %% ============================================================================
+
+  [*] --> INIT
+
+  %% ============================================================================
+  %% REGIÓN 1: CONTROL DEL BANCO (Thread 1, Ciclo 1 Hz, Prioridad ALTA)
+  %% ============================================================================
+  
+  state "REGIÓN: CONTROL (Thread 1)" as CONTROL {
+    [*] --> BOOT
+    
+    note right of BOOT
+      Inicialización hardware
+      - Cargar configuración
+      - Inicializar I2C, GPIO
+      - Estado inicial: Motor OFF
+    end note
+    
+    BOOT --> POST: Hardware inicializado
+    
+    note right of POST
+      Power-On Self Test
+      - Verificar sensores ADC
+      - Verificar DAC proporcional
+      - Verificar GPIO (motor, válvulas)
+      - 3 intentos máximo
+    end note
+    
+    POST --> CHECK_PREV: POST OK
+    POST --> POST_RETRY: POST FAIL (intento < 3)
+    POST --> FAULT: POST FAIL (3 intentos)
+    POST_RETRY --> POST: Delay 2s
+    
+    note right of CHECK_PREV
+      Detección Blackout
+      - Query SQLite: tests WHERE status='RUNNING'
+      - Si hay tests previos → RECOVERY
+      - Si no hay tests → STANDBY
+    end note
+    
+    CHECK_PREV --> STANDBY: No ensayos previos
+    CHECK_PREV --> RECOVERY: Ensayos previos detectados
+    
+    note right of RECOVERY
+      Recuperación AUTOMÁTICA Post-Blackout
+      - Leer presión actual ramas (SIN despresurizar)
+      - Comparar con Pe_set (SQLite)
+      - Calcular delta_pct
+      - Guardar P_after_blackout, timestamps
+      - Decisión automática basada en delta
+      - Log completo para operario
+      - ⚠️ NO requiere confirmación (automático)
+    end note
+    
+    RECOVERY --> SUPV: Delta en banda (continuar directo)
+    RECOVERY --> COLECTOR: Delta -2% a -20% (represurizar)
+    RECOVERY --> STANDBY: Fuga crítica ≥20% (abortar, NO despresurizar)
+    
+    note right of STANDBY
+      Sistema Seguro, Disponible
+      - Motor OFF
+      - Válvula proporcional 0% (4mA, abierta a tanque)
+      - Válvulas ON/OFF cerradas (NC, pin=0)
+      - Colector P ≈ 0 bar
+      - Ramas pueden tener presión residual
+    end note
+    
+    STANDBY --> READY: Checklist OK
+    
+    note right of READY
+      Listo para Operar
+      - Checklist completado
+      - Sin presión en sistema
+      - Esperando comando START
+    end note
+    
+    READY --> COLECTOR: Cmd START_TEST
+    
+    note right of COLECTOR
+      Presurización Común
+      - Motor ON (con delay 2-3s si estaba OFF)
+      - Proporcional: cerrar gradualmente (4→20mA)
+      - P_objetivo = max(Pe_ramas_activas) o Pe*1.015 (repr.)
+      - ON/OFF ramas: cerradas (esperando)
+      - Timeout: T_rampa_max + motor_delay
+      - PRIORIDAD: Represurización > Nuevos
+      
+      Funciona igual para:
+      - Inicio ensayo nuevo
+      - Represurización durante ensayo
+      - Recovery post-blackout
+    end note
+    
+    COLECTOR --> SUPV: P_col alcanzada
+    COLECTOR --> STANDBY: Timeout rampa
+    
+    note right of SUPV
+      Supervisión Paralela
+      - Control 1 Hz por rama
+      - Motor: ON (o OFF si ambas estables >10min)
+      - ON/OFF ramas: cerradas (aisladas)
+      - Represurización ILIMITADA
+      - Cola FIFO si múltiples ramas
+      - Detección fuga crítica (≥20%)
+      - Sobrepresión = ALARMA
+      - ⏱️ CRONÓMETROS NUNCA PAUSAN
+      - Represurizaciones forman parte del tiempo de ensayo
+      - Alterna a COLECTOR solo cuando rama necesita ajuste
+    end note
+    
+    SUPV --> COLECTOR: Represurización requerida
+    SUPV --> COLECTOR: Ajuste presión colector
+    SUPV --> STANDBY: Todas ramas finalizadas
+    
+    note left of SUPV
+      Alternancia SUPV ↔ COLECTOR:
+      - SUPV→COLECTOR: Cuando rama necesita ajuste (repr. o nuevo)
+      - COLECTOR→SUPV: Cuando ajuste completo y sin pendientes
+      - Tiempo en COLECTOR: ~5-7 ciclos (5-7s)
+      - Ambas ramas se monitorean en AMBOS estados
+    end note
+    
+    state FAULT {
+      [*] --> HARDWARE_FAULT
+      note right of HARDWARE_FAULT
+        Falla Crítica Hardware
+        - POST fallido 3 veces
+        - Sensor crítico inválido
+        - I2C bus error persistente
+        - Requiere intervención técnica
+      end note
+    }
+    
+    FAULT --> STANDBY: Técnico ACK + POST OK
+  }
+
+  %% ============================================================================
+  %% REGIÓN 2: HTTP SERVER (Thread 2, AsyncIO, Prioridad NORMAL)
+  %% ============================================================================
+  
+  state "REGIÓN: HTTP SERVER (Thread 2)" as HTTP {
+    [*] --> STARTING
+    
+    note right of STARTING
+      Inicializando FastAPI
+      - Cargar templates
+      - Montar static files
+      - Bind socket :8000
+    end note
+    
+    STARTING --> READY: Uvicorn started
+    STARTING --> ERROR: Bind error / Config error
+    
+    note right of READY
+      Servidor Activo
+      - Aceptando conexiones HTTP
+      - SSE streaming activo
+      - Procesando requests
+      - Lee de sensor_data_queue
+      - Escribe a command_queue
+    end note
+    
+    READY --> READY: Request procesado
+    READY --> ERROR: Server crash / Exception
+    
+    note right of ERROR
+      Error Servidor HTTP
+      - Log error
+      - Intentar restart
+      - Control sigue funcionando
+    end note
+    
+    ERROR --> STARTING: Auto-restart (delay 5s)
+    ERROR --> [*]: Shutdown definitivo
+  }
+
+  %% ============================================================================
+  %% REGIÓN 3: PERSISTENCIA (Thread 3, Batch Writes, Prioridad BAJA)
+  %% ============================================================================
+  
+  state "REGIÓN: PERSISTENCIA (Thread 3)" as PERSIST {
+    [*] --> IDLE
+    
+    note right of IDLE
+      Esperando Datos
+      - sample_queue vacía
+      - Buffer vacío
+    end note
+    
+    IDLE --> BUFFERING: Samples en queue
+    
+    note right of BUFFERING
+      Acumulando en Buffer
+      - Leer de sample_queue
+      - Buffer: list[dict] en RAM
+      - Max: 100 samples o 10s timeout
+    end note
+    
+    BUFFERING --> BUFFERING: Buffer < 100 & timeout < 10s
+    BUFFERING --> WRITING: Buffer lleno (≥100 samples)
+    BUFFERING --> WRITING: Timeout alcanzado (10s)
+    BUFFERING --> WRITING: Force sync solicitado
+    
+    note right of WRITING
+      Escritura Batch SQLite
+      - BEGIN transaction
+      - executemany() INSERT
+      - COMMIT
+      - Tiempo típico: 50-100ms
+    end note
+    
+    WRITING --> SYNCING: Write OK
+    WRITING --> IDLE: Write error (retry)
+    
+    note right of SYNCING
+      Sincronización a Disco
+      - PRAGMA wal_checkpoint
+      - fsync() a SD card
+      - Garantizar persistencia
+      - Tiempo típico: 20-50ms
+    end note
+    
+    SYNCING --> IDLE: Sync completo
+    SYNCING --> IDLE: Sync error (log + continue)
+  }
+
+  %% ============================================================================
+  %% REGIÓN 4: SEGURIDAD (Transversal, Máxima Prioridad)
+  %% ============================================================================
+  
+  state "REGIÓN: SEGURIDAD (Transversal)" as SAFETY {
+    [*] --> SAFE
+    
+    note right of SAFE
+      Estado Seguro
+      - Sin alarmas activas
+      - Todos los sensores OK
+      - Hardware respondiendo
+      - Presión dentro de límites
+    end note
+    
+    SAFE --> WARNING: Alarma menor detectada
+    
+    note right of WARNING
+      Advertencia Activa
+      - Fuga detectada (por frecuencia)
+      - Presión cerca límite
+      - Temperatura elevada
+      - Sensor con ruido
+      - Sistema continúa operando
+    end note
+    
+    WARNING --> SAFE: Alarma resuelta
+    WARNING --> FAULT: Escalamiento a fallo crítico
+    
+    SAFE --> FAULT: Condición crítica inmediata
+    
+    note right of FAULT
+      Modo Seguro Forzado
+      - E-Stop presionado
+      - Fuga crítica ≥20%
+      - Sensor crítico inválido
+      - I2C bus fail
+      - Watchdog timeout
+      
+      Acción inmediata:
+      - Motor OFF
+      - Válvula proporcional 0%
+      - Abrir todas ON/OFF
+      - Detener ensayos activos
+    end note
+    
+    FAULT --> SAFE: Operador ACK + condiciones OK
+  }
+
+  %% ============================================================================
+  %% EFECTOS GLOBALES (Región Seguridad → Región Control)
+  %% ============================================================================
+  
+  SAFETY --> CONTROL: FAULT fuerza CONTROL.STANDBY
+  
+  note left of SAFETY
+    La región SEGURIDAD puede
+    forzar transiciones en CONTROL
+    en cualquier momento para
+    garantizar operación segura
+  end note
+
+  %% ============================================================================
+  %% COMUNICACIÓN ENTRE REGIONES
+  %% ============================================================================
+  
+  note right of CONTROL
+    Comunicación Thread 1 → Thread 2:
+    - sensor_data_queue.put(data)
+    - Frecuencia: 1 Hz
+    
+    Comunicación Thread 2 → Thread 1:
+    - command_queue.put(cmd)
+    - Asíncrono (on-demand)
+    
+    Comunicación Thread 1 → Thread 3:
+    - sample_queue.put(sample)
+    - Frecuencia: 1 Hz por ensayo activo
+  end note
+
+  %% ============================================================================
+  %% GUARDAS Y CONDICIONES (Comentarios)
+  %% ============================================================================
+  
+  %% Guardas principales:
+  %% - [POST_OK]: POST completado sin errores
+  %% - [tests_previos]: Query SQLite retorna tests con status='RUNNING'
+  %% - [checklist_ok]: Operador completó checklist pre-ensayo
+  %% - [P_col_alcanzada]: Presión colector >= Pe_objetivo
+  %% - [timeout_rampa]: Tiempo rampa > T_rampa_max
+  %% - [todas_finalizadas]: Todas ramas en estado ENDSTATE
+  %% - [condicion_critica]: E-Stop, OVP crítico, sensor fail crítico
+
+  %% Parámetros de control:
+  %% - Ciclo Control: 1 Hz (1000 ms exacto)
+  %% - Ciclo HTTP: async (no bloqueante)
+  %% - Ciclo Persistencia: variable (batch cada 100 samples o 10s)
+  %% - Buffer max: 100 samples
+  %% - Timeout buffer: 10 segundos
+  %% - SQLite: WAL mode, synchronous=NORMAL
+
+  %% Configuración hidráulica:
+  %% - 1 Motor/Bomba (común)
+  %% - 1 Válvula proporcional 4-20mA (colector, bidireccional: sube Y baja presión)
+  %% - 2 Válvulas ON/OFF (una por rama, NC - Normalmente Cerradas)
+  %% - Pin=0 (default) → ON/OFF cerrada (rama aislada)
+  %% - Pin=1 → ON/OFF abierta (rama conectada a colector)
+  %% - Proporcional 4mA (0%) → Abierta a tanque (despresuriza)
+  %% - Proporcional 20mA (100%) → Cerrada (presión máxima ~60 bar)
+  %% - Blackout: Ramas quedan AISLADAS (ON/OFF cerradas), colector drena (prop. abierta)

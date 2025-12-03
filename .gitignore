@@ -1,0 +1,42 @@
+# Virtual Environment
+venv/
+env/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Data files
+data/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.log
+banco_pruebas_temp.zip
+
+# Database files (opcional - descomentar si no quieres versionar DBs)
+# *.db
+
+
+
+
+
+
+
+
+
+
+
+
+

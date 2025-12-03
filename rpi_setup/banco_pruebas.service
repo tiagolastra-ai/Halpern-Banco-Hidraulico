@@ -1,0 +1,29 @@
+[Unit]
+Description=Banco de Pruebas Hidráulicas - Servicio Principal
+After=network.target i2c-dev.service
+
+[Service]
+Type=simple
+User=raspberry
+WorkingDirectory=/home/raspberry/banco_pruebas
+Environment="PATH=/home/raspberry/venvs/banco_pruebas_venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+ExecStart=/home/raspberry/venvs/banco_pruebas_venv/bin/python -m src.main_POO
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+
+
+
+
+
+
+
+
+
+
+
+

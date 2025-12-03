@@ -1,0 +1,2336 @@
+﻿<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Historico de Ensayos</title>
+    <link rel="stylesheet" href="https://unpkg.com/uplot@1.6.30/dist/uPlot.min.css" />
+    <style>
+      :root {
+        --bg-primary: #ffffff;
+        --bg-secondary: #f8fafc;
+        --bg-tertiary: #0f172a;
+        --text-primary: #0f172a;
+        --text-secondary: #64748b;
+        --text-muted: #94a3b8;
+        --border-color: #e2e8f0;
+        --border-light: #f1f5f9;
+        --accent-primary: #2563eb;
+        --accent-success: #16a34a;
+        --accent-danger: #dc2626;
+        --accent-warning: #f59e0b;
+        --shadow-sm: 0 1px 2px rgba(15,23,42,0.05);
+        --shadow-md: 0 4px 12px rgba(15,23,42,0.1);
+        --shadow-lg: 0 30px 50px rgba(15,23,42,0.25);
+      }
+
+      [data-theme="dark"] {
+        --bg-primary: #1e293b;
+        --bg-secondary: #0f172a;
+        --bg-tertiary: #334155;
+        --text-primary: #f1f5f9;
+        --text-secondary: #cbd5e1;
+        --text-muted: #64748b;
+        --border-color: #334155;
+        --border-light: #475569;
+      }
+
+      * { box-sizing: border-box; }
+      
+      body {
+        margin: 0;
+        padding: 24px;
+        background: var(--bg-tertiary);
+        color: var(--text-primary);
+        font-family: "Segoe UI", system-ui, sans-serif;
+        display: flex;
+        justify-content: center;
+        min-height: 100vh;
+      }
+
+      .container {
+        width: min(1400px, 100%);
+        background: var(--bg-primary);
+        border-radius: 20px;
+        box-shadow: var(--shadow-lg);
+        padding: 28px 32px 36px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      /* HEADER */
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 28px;
+        color: var(--text-primary);
+      }
+
+      .subtitle {
+        color: var(--text-secondary);
+        font-size: 14px;
+        margin-top: 4px;
+      }
+
+      .header-actions {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+
+      /* BUTTONS */
+      .btn {
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 16px;
+        font-weight: 600;
+        cursor: pointer;
+        font-size: 14px;
+        transition: all 0.2s;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .btn-primary {
+        background: var(--accent-primary);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(37,99,235,0.3);
+      }
+
+      .btn-light {
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+        border: 1px solid var(--border-color);
+      }
+
+      .btn-light:hover {
+        background: var(--border-light);
+      }
+
+      .btn-success {
+        background: var(--accent-success);
+        color: #ffffff;
+      }
+
+      .btn-icon {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+      }
+
+      /* TABS */
+      .tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 2px solid var(--border-color);
+        padding-bottom: 0;
+      }
+
+      .tab {
+        background: transparent;
+        border: 0;
+        padding: 12px 20px;
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--text-secondary);
+        border-bottom: 3px solid transparent;
+        transition: all 0.2s;
+        font-size: 14px;
+      }
+
+      .tab:hover {
+        color: var(--accent-primary);
+        background: var(--bg-secondary);
+      }
+
+      .tab.active {
+        color: var(--accent-primary);
+        border-bottom-color: var(--accent-primary);
+      }
+
+      .tab-content {
+        display: none;
+      }
+
+      .tab-content.active {
+        display: block;
+      }
+
+      /* FILTERS */
+      .filters-section {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: 16px;
+        padding: 20px;
+      }
+
+      .filters-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+
+      .filters-header h3 {
+        margin: 0;
+        font-size: 16px;
+        color: var(--text-primary);
+      }
+
+      .filters-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 16px;
+      }
+
+      .filter-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      input, select {
+        padding: 10px 12px;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        background: var(--bg-primary);
+        font-size: 14px;
+        color: var(--text-primary);
+        transition: border-color 0.2s;
+      }
+
+      input:focus, select:focus {
+        outline: none;
+        border-color: var(--accent-primary);
+        box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+      }
+
+      .quick-filters {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 16px;
+      }
+
+      .pill {
+        background: var(--border-light);
+        color: var(--text-primary);
+        padding: 6px 14px;
+        border-radius: 999px;
+        font-weight: 600;
+        font-size: 12px;
+        border: 1px solid var(--border-color);
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+
+      .pill:hover {
+        background: var(--accent-primary);
+        color: white;
+        border-color: var(--accent-primary);
+      }
+
+      .pill.active {
+        background: var(--accent-primary);
+        color: white;
+        border-color: var(--accent-primary);
+      }
+
+      .active-filters {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+      }
+
+      .filter-chip {
+        background: var(--accent-primary);
+        color: white;
+        padding: 4px 10px 4px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .filter-chip button {
+        background: transparent;
+        border: 0;
+        color: white;
+        cursor: pointer;
+        padding: 0;
+        width: 16px;
+        height: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        font-weight: bold;
+      }
+
+      .filter-chip button:hover {
+        background: rgba(255,255,255,0.2);
+      }
+
+      /* RESULTS */
+      .results-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      .results-count {
+        font-size: 14px;
+        color: var(--text-secondary);
+      }
+
+      .view-controls {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .view-toggle {
+        display: flex;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      .view-toggle button {
+        background: transparent;
+        border: 0;
+        padding: 8px 14px;
+        cursor: pointer;
+        color: var(--text-secondary);
+        font-weight: 600;
+        font-size: 13px;
+        transition: all 0.2s;
+      }
+
+      .view-toggle button.active {
+        background: var(--accent-primary);
+        color: white;
+      }
+
+      /* CARDS */
+      .cards-grid {
+        display: grid;
+        gap: 16px;
+      }
+
+      .card {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 18px;
+        transition: all 0.2s;
+        cursor: pointer;
+        position: relative;
+      }
+
+      .card:hover {
+        box-shadow: var(--shadow-md);
+        transform: translateY(-2px);
+      }
+
+      .card.selected {
+        border-color: var(--accent-primary);
+        box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+      }
+
+      .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+
+      .card-title {
+        font-weight: 700;
+        font-size: 16px;
+        color: var(--text-primary);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .status-badge {
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-weight: 600;
+        font-size: 11px;
+        text-transform: uppercase;
+      }
+
+      .status-badge.ok {
+        background: #dcfce7;
+        color: #166534;
+      }
+
+      .status-badge.fail {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+
+      .status-badge.abort {
+        background: #fef3c7;
+        color: #92400e;
+      }
+
+      .card-meta {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        margin-top: 12px;
+      }
+
+      .meta-item {
+        font-size: 13px;
+        color: var(--text-secondary);
+      }
+
+      .meta-item strong {
+        color: var(--text-primary);
+        font-weight: 600;
+      }
+
+      .card-checkbox {
+        position: absolute;
+        top: 18px;
+        left: 18px;
+        width: 20px;
+        height: 20px;
+        cursor: pointer;
+        z-index: 10;
+      }
+
+      /* TABLE */
+      .table-container {
+        overflow-x: auto;
+        border-radius: 12px;
+        border: 1px solid var(--border-color);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+
+      th, td {
+        padding: 12px 14px;
+        text-align: left;
+        border-bottom: 1px solid var(--border-color);
+      }
+
+      th {
+        background: var(--bg-secondary);
+        font-weight: 700;
+        color: var(--text-primary);
+        position: sticky;
+        top: 0;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      th:hover {
+        background: var(--border-light);
+      }
+
+      th.sortable::after {
+        content: ' ⇅';
+        opacity: 0.3;
+      }
+
+      th.sorted-asc::after {
+        content: ' ▲';
+        opacity: 1;
+      }
+
+      th.sorted-desc::after {
+        content: ' ▼';
+        opacity: 1;
+      }
+
+      tr:hover {
+        background: var(--bg-secondary);
+      }
+
+      tr.selected {
+        background: rgba(37,99,235,0.1);
+      }
+
+      /* CHART */
+      .chart-container {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 20px;
+      }
+
+      .chart-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+
+      .chart-header h3 {
+        margin: 0;
+        font-size: 16px;
+      }
+
+      #chart {
+        width: 100%;
+        height: 400px;
+      }
+
+      /* STATS */
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 16px;
+      }
+
+      .stat-card {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .stat-label {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-secondary);
+        font-weight: 600;
+      }
+
+      .stat-value {
+        font-size: 28px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .stat-trend {
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      .stat-trend.up {
+        color: var(--accent-success);
+      }
+
+      .stat-trend.down {
+        color: var(--accent-danger);
+      }
+
+      /* COMPARISON */
+      .comparison-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 16px;
+      }
+
+      .comparison-card {
+        background: var(--bg-secondary);
+        border: 2px solid var(--border-color);
+        border-radius: 12px;
+        padding: 16px;
+      }
+
+      /* PAGINATION */
+      .pagination {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 8px;
+        margin-top: 20px;
+      }
+
+      .pagination button {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        padding: 8px 12px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .pagination button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .pagination button.active {
+        background: var(--accent-primary);
+        color: white;
+        border-color: var(--accent-primary);
+      }
+
+      /* MODAL */
+      .modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.6);
+        z-index: 1000;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      .modal.active {
+        display: flex;
+      }
+
+      .modal-content {
+        background: var(--bg-primary);
+        border-radius: 16px;
+        padding: 28px;
+        max-width: 900px;
+        width: 100%;
+        max-height: 90vh;
+        overflow-y: auto;
+        box-shadow: var(--shadow-lg);
+      }
+
+      .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 20px;
+      }
+
+      .modal-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .modal-header h2 {
+        margin: 0;
+        font-size: 22px;
+      }
+
+      .modal-close {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        cursor: pointer;
+        font-weight: 700;
+        font-size: 18px;
+      }
+
+      .detail-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+
+      .detail-item {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .detail-label {
+        font-size: 12px;
+        color: var(--text-secondary);
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+
+      .detail-value {
+        font-size: 16px;
+        color: var(--text-primary);
+        font-weight: 600;
+      }
+
+      /* CALENDAR */
+      .calendar {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 8px;
+      }
+
+      .calendar-day {
+        aspect-ratio: 1;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 8px;
+        font-size: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+
+      .calendar-day:hover {
+        background: var(--bg-secondary);
+      }
+
+      .calendar-day.has-tests {
+        background: var(--accent-primary);
+        color: white;
+        font-weight: 700;
+      }
+
+      .calendar-day .test-count {
+        font-size: 10px;
+        opacity: 0.8;
+      }
+
+      /* EMPTY STATE */
+      .empty-state {
+        padding: 60px 20px;
+        text-align: center;
+        color: var(--text-secondary);
+        border: 2px dashed var(--border-color);
+        border-radius: 12px;
+      }
+
+      .empty-state svg {
+        width: 64px;
+        height: 64px;
+        margin-bottom: 16px;
+        opacity: 0.5;
+      }
+
+      /* LOADING */
+      .loading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 40px;
+      }
+
+      .spinner {
+        border: 3px solid var(--border-color);
+        border-top-color: var(--accent-primary);
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 0.8s linear infinite;
+      }
+
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+
+      /* RESPONSIVE */
+      @media (max-width: 768px) {
+        body {
+          padding: 12px;
+        }
+
+        .container {
+          padding: 20px;
+        }
+
+        h1 {
+          font-size: 22px;
+        }
+
+        .filters-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .comparison-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <!-- HEADER -->
+      <header>
+        <div>
+          <h1>📊 Histórico de Ensayos</h1>
+          <p class="subtitle">Consultar resultados, analizar tendencias y generar reportes</p>
+        </div>
+        <div class="header-actions">
+          <button id="theme-toggle" class="btn btn-icon btn-light" title="Cambiar tema">🌙</button>
+          <button id="refresh-data" class="btn btn-light">🔄 Actualizar</button>
+          <button id="close-btn" class="btn btn-light">✕ Cerrar</button>
+        </div>
+      </header>
+
+      <!-- TABS -->
+      <div class="tabs">
+        <button class="tab active" data-tab="search">🔍 Búsqueda</button>
+        <!-- <button class="tab" data-tab="stats">📈 Estadísticas</button> -->
+        <!-- <button class="tab" data-tab="compare">⚖️ Comparación</button> -->
+        <button class="tab" data-tab="calendar">📅 Calendario</button>
+      </div>
+
+      <!-- TAB: SEARCH -->
+      <div id="tab-search" class="tab-content active">
+        <!-- FILTERS -->
+        <div class="filters-section">
+          <div class="filters-header">
+            <h3>🔎 Filtros de búsqueda</h3>
+            <button id="clear-filters" class="btn btn-light btn-sm">Limpiar filtros</button>
+          </div>
+
+          <div class="quick-filters">
+            <button class="pill" data-filter="today">Hoy</button>
+            <button class="pill" data-filter="week">Última semana</button>
+            <button class="pill" data-filter="month">Último mes</button>
+            <button class="pill" data-filter="failures">Solo fallos</button>
+            <button class="pill" data-filter="success">Solo exitosos</button>
+          </div>
+
+          <div class="filters-grid" style="margin-top: 16px;">
+            <div class="filter-group">
+              <label>ID Ensayo</label>
+              <input type="text" id="filter-id" placeholder="T-YYYYMMDD-HHMMSS-tipo-operador" />
+            </div>
+            <div class="filter-group">
+              <label>Fecha desde</label>
+              <input type="date" id="filter-from" />
+            </div>
+            <div class="filter-group">
+              <label>Fecha hasta</label>
+              <input type="date" id="filter-to" />
+            </div>
+            <div class="filter-group">
+              <label>Operador</label>
+              <input type="text" id="filter-operator" placeholder="Nombre" list="operators-list" />
+              <datalist id="operators-list"></datalist>
+            </div>
+            <div class="filter-group">
+              <label>Tipo de ensayo</label>
+              <select id="filter-type">
+                <option value="">Todos</option>
+                <option value="6m">6 minutos</option>
+                <option value="1h">1 hora</option>
+                <option value="1000h">1000 horas</option>
+                <option value="custom">Custom</option>
+                <option value="manual">Manual</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>Estado</label>
+              <select id="filter-status">
+                <option value="">Todos</option>
+                <option value="completado">✓ Completado</option>
+                <option value="fallido">✗ Fallido</option>
+                <option value="abortado">⊗ Abortado</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>Presión mín (bar)</label>
+              <input type="number" id="filter-pmin" step="0.1" />
+            </div>
+            <div class="filter-group">
+              <label>Presión máx (bar)</label>
+              <input type="number" id="filter-pmax" step="0.1" />
+            </div>
+          </div>
+
+          <div class="active-filters" id="active-filters"></div>
+        </div>
+
+        <!-- RESULTS -->
+        <div class="results-header">
+          <div class="results-count">
+            Mostrando <strong id="count-shown">0</strong> de <strong id="count-total">0</strong> resultados
+          </div>
+          <div class="view-controls">
+            <button id="select-all" class="btn btn-light btn-sm">Seleccionar todos</button>
+            <button id="browse-folder" class="btn btn-light">📁 Carpeta local...</button>
+            <div class="view-toggle">
+              <button class="active" data-view="cards">🗂️ Tarjetas</button>
+              <button data-view="table">📋 Tabla</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- BULK ACTIONS -->
+        <div id="bulk-actions" style="display: none; margin-top: 12px;">
+          <div style="background: var(--accent-primary); color: white; padding: 12px 16px; border-radius: 8px; display: flex; gap: 12px; align-items: center;">
+            <span id="selected-count">0 seleccionados</span>
+            <button id="export-selected-csv" class="btn btn-light btn-sm">Exportar CSV</button>
+            <button id="export-selected-pdf" class="btn btn-light btn-sm">Exportar PDF</button>
+            <!-- <button id="compare-selected" class="btn btn-light btn-sm">Comparar</button> -->
+            <button id="deselect-all" class="btn btn-light btn-sm">Deseleccionar</button>
+          </div>
+        </div>
+
+        <!-- CARDS VIEW -->
+        <div id="cards-view" class="cards-grid"></div>
+
+        <!-- TABLE VIEW -->
+        <div id="table-view" class="table-container" style="display: none;">
+          <table>
+            <thead id="table-head">
+              <tr>
+                <th><input type="checkbox" id="table-select-all" /></th>
+                <th class="sortable" data-sort="id">ID Ensayo</th>
+                <th class="sortable" data-sort="timestamp">Fecha/Hora</th>
+                <th class="sortable" data-sort="tipo">Tipo</th>
+                <th class="sortable" data-sort="pn">PN (bar)</th>
+                <th class="sortable" data-sort="pe">PE (bar)</th>
+                <th class="sortable" data-sort="estado">Estado</th>
+                <th class="sortable" data-sort="operador">Operador</th>
+                <th class="sortable" data-sort="duracion_h">Duración (h)</th>
+                <th class="sortable" data-sort="presion_bar">Presión (bar)</th>
+              </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+
+        <!-- PAGINATION -->
+        <div class="pagination" id="pagination"></div>
+      </div>
+
+      <!-- TAB: STATISTICS -->
+      <!-- 
+      <div id="tab-stats" class="tab-content">
+        <div class="stats-grid" id="stats-grid"></div>
+
+        <div class="chart-container" style="margin-top: 24px;">
+          <div class="chart-header">
+            <h3>📈 Tendencia de presión promedio</h3>
+            <select id="chart-period">
+              <option value="7">Últimos 7 días</option>
+              <option value="30" selected>Últimos 30 días</option>
+              <option value="90">Últimos 90 días</option>
+            </select>
+          </div>
+          <div id="chart"></div>
+        </div>
+
+        <div style="margin-top: 24px;">
+          <h3 style="margin-bottom: 16px;">📊 Distribución de resultados</h3>
+          <div class="stats-grid" id="distribution-stats"></div>
+        </div>
+      </div>
+      -->
+
+      <!-- TAB: COMPARISON -->
+      <!-- 
+      <div id="tab-compare" class="tab-content">
+        <p class="subtitle">Selecciona 2 o más ensayos en la pestaña de Búsqueda para compararlos</p>
+        <div id="comparison-container"></div>
+      </div>
+      -->
+
+      <!-- TAB: CALENDAR -->
+      <div id="tab-calendar" class="tab-content">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+          <h3 id="calendar-month-year" style="margin: 0;">Octubre 2025</h3>
+          <div style="display: flex; gap: 8px;">
+            <button id="calendar-prev" class="btn btn-light">← Anterior</button>
+            <button id="calendar-today" class="btn btn-light">Hoy</button>
+            <button id="calendar-next" class="btn btn-light">Siguiente →</button>
+          </div>
+        </div>
+        <div class="calendar" id="calendar-grid"></div>
+        <div style="margin-top: 20px;">
+          <h4>Ensayos del día seleccionado:</h4>
+          <div id="calendar-day-tests"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: DETAIL -->
+    <div id="detail-modal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="modal-title">Detalle del ensayo</h2>
+          <div class="modal-header-actions">
+            <button id="download-csv" class="btn btn-primary">⬇️ Descargar CSV</button>
+            <button id="download-xlsx" class="btn btn-primary">⬇️ Descargar XLSX</button>
+            <button class="modal-close" id="close-modal">✕</button>
+          </div>
+        </div>
+        <div class="detail-grid" id="modal-details"></div>
+        <div class="chart-container">
+          <h3>Gráfico reconstruido</h3>
+          <div id="modal-chart" style="width: 100%; height: 300px;"></div>
+        </div>
+        <div style="margin-top: 20px;">
+          <h3>Observaciones</h3>
+          <textarea id="modal-notes" style="width: 100%; min-height: 80px; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-family: inherit;"></textarea>
+          <button id="save-notes" class="btn btn-primary" style="margin-top: 8px;">Guardar observaciones</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal selector de carpeta -->
+    <div id="folder-modal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Buscar en carpeta local</h2>
+          <button class="modal-close" id="close-folder-modal">✕</button>
+        </div>
+        <p class="subtitle">Ingresa la ruta donde descargaste los tests desde la Raspberry Pi</p>
+        <div style="margin-top: 20px;">
+          <label style="display: block; margin-bottom: 8px;">Ruta de carpeta:</label>
+          <input 
+            type="text" 
+            id="folder-path-input" 
+            placeholder="C:\descargas\tests o /home/usuario/tests"
+            style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px;"
+          />
+          <button id="search-folder-btn" class="btn btn-primary" style="margin-top: 12px; width: 100%;">
+            🔍 Buscar tests
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/uplot@1.6.30/dist/uPlot.iife.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+      // ========== STATE ==========
+      let allData = [];
+      let filteredData = [];
+      let selectedIds = new Set();
+      let currentView = 'cards';
+      let currentPage = 1;
+      const itemsPerPage = 20;
+      let sortField = 'timestamp';
+      let sortOrder = 'desc';
+      let currentDetailTest = null;
+      let chartInstance = null;
+      let modalChartInstance = null;
+      let isLoading = true;
+
+      // ========== API FUNCTIONS ==========
+      async function fetchHistoricalTests() {
+        try {
+          const response = await fetch('/api/history/tests');
+          const data = await response.json();
+          if (data.ok) {
+            return data.tests;
+          }
+          return [];
+        } catch (error) {
+          console.error('Error fetching historical tests:', error);
+          return [];
+        }
+      }
+
+      async function saveNotes(testId, notes) {
+        try {
+          const response = await fetch('/api/history/notes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ test_id: testId, notes })
+          });
+          const data = await response.json();
+          return data.ok;
+        } catch (error) {
+          console.error('Error saving notes:', error);
+          return false;
+        }
+      }
+
+      // ========== INITIALIZATION ==========
+      async function initializeData() {
+        isLoading = true;
+        showLoading();
+        
+        allData = await fetchHistoricalTests();
+        filteredData = [...allData];
+        
+        isLoading = false;
+        applyFilters();
+        renderResults();
+        hideLoading();
+      }
+
+      function showLoading() {
+        const cardsView = document.getElementById('cards-view');
+        cardsView.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+      }
+
+      function hideLoading() {
+        // Loading will be replaced by results
+      }
+
+      // ========== TABS ==========
+      document.querySelectorAll('.tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          const targetTab = tab.dataset.tab;
+          
+          document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+          document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+          
+          tab.classList.add('active');
+          document.getElementById(`tab-${targetTab}`).classList.add('active');
+
+          // if (targetTab === 'stats') renderStats();
+          // if (targetTab === 'compare') renderComparison();
+          if (targetTab === 'calendar') renderCalendar();
+        });
+      });
+
+      // ========== THEME TOGGLE ==========
+      const themeToggle = document.getElementById('theme-toggle');
+      let isDark = false;
+
+      themeToggle.addEventListener('click', () => {
+        isDark = !isDark;
+        document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+        themeToggle.textContent = isDark ? '☀️' : '🌙';
+      });
+
+      // ========== FILTERS ==========
+      const filterInputs = {
+        id: document.getElementById('filter-id'),
+        from: document.getElementById('filter-from'),
+        to: document.getElementById('filter-to'),
+        operator: document.getElementById('filter-operator'),
+        type: document.getElementById('filter-type'),
+        status: document.getElementById('filter-status'),
+        pmin: document.getElementById('filter-pmin'),
+        pmax: document.getElementById('filter-pmax')
+      };
+
+      // Populate operator datalist
+      const operators = [...new Set(allData.map(d => d.operador))];
+      const operatorsList = document.getElementById('operators-list');
+      operators.forEach(op => {
+        const option = document.createElement('option');
+        option.value = op;
+        operatorsList.appendChild(option);
+      });
+
+      // Apply filters
+      function applyFilters() {
+        filteredData = allData.filter(item => {
+          if (filterInputs.id.value && !item.id.toLowerCase().includes(filterInputs.id.value.toLowerCase())) return false;
+          if (filterInputs.from.value && new Date(item.timestamp) < new Date(filterInputs.from.value)) return false;
+          if (filterInputs.to.value && new Date(item.timestamp) > new Date(filterInputs.to.value + 'T23:59:59')) return false;
+          if (filterInputs.operator.value && !item.operador.toLowerCase().includes(filterInputs.operator.value.toLowerCase())) return false;
+          if (filterInputs.type.value && item.tipo !== filterInputs.type.value) return false;
+          if (filterInputs.status.value && item.estado.toLowerCase() !== filterInputs.status.value.toLowerCase()) return false;
+          if (filterInputs.pmin.value && item.presion_bar < parseFloat(filterInputs.pmin.value)) return false;
+          if (filterInputs.pmax.value && item.presion_bar > parseFloat(filterInputs.pmax.value)) return false;
+          return true;
+        });
+
+        applySorting();
+        currentPage = 1;
+        renderResults();
+        updateActiveFilters();
+      }
+
+      // Listen to filter changes
+      Object.values(filterInputs).forEach(input => {
+        input.addEventListener('input', debounce(applyFilters, 300));
+        input.addEventListener('change', applyFilters);
+      });
+
+      // Quick filters
+      document.querySelectorAll('.pill[data-filter]').forEach(pill => {
+        pill.addEventListener('click', () => {
+          const filter = pill.dataset.filter;
+          const today = new Date();
+          
+          // Clear other pills
+          document.querySelectorAll('.pill[data-filter]').forEach(p => p.classList.remove('active'));
+          pill.classList.add('active');
+
+          switch(filter) {
+            case 'today':
+              filterInputs.from.value = today.toISOString().split('T')[0];
+              filterInputs.to.value = today.toISOString().split('T')[0];
+              break;
+            case 'week':
+              const weekAgo = new Date(today);
+              weekAgo.setDate(weekAgo.getDate() - 7);
+              filterInputs.from.value = weekAgo.toISOString().split('T')[0];
+              filterInputs.to.value = today.toISOString().split('T')[0];
+              break;
+            case 'month':
+              const monthAgo = new Date(today);
+              monthAgo.setMonth(monthAgo.getMonth() - 1);
+              filterInputs.from.value = monthAgo.toISOString().split('T')[0];
+              filterInputs.to.value = today.toISOString().split('T')[0];
+              break;
+            case 'failures':
+              filterInputs.status.value = 'fallido';
+              break;
+            case 'success':
+              filterInputs.status.value = 'completado';
+              break;
+          }
+
+          applyFilters();
+        });
+      });
+
+      // Clear filters
+      document.getElementById('clear-filters').addEventListener('click', () => {
+        Object.values(filterInputs).forEach(input => input.value = '');
+        document.querySelectorAll('.pill[data-filter]').forEach(p => p.classList.remove('active'));
+        applyFilters();
+      });
+
+      // Active filters display
+      function updateActiveFilters() {
+        const container = document.getElementById('active-filters');
+        container.innerHTML = '';
+
+        const activeFilters = [];
+        if (filterInputs.id.value) activeFilters.push({ label: 'ID', value: filterInputs.id.value, key: 'id' });
+        if (filterInputs.from.value) activeFilters.push({ label: 'Desde', value: filterInputs.from.value, key: 'from' });
+        if (filterInputs.to.value) activeFilters.push({ label: 'Hasta', value: filterInputs.to.value, key: 'to' });
+        if (filterInputs.operator.value) activeFilters.push({ label: 'Operador', value: filterInputs.operator.value, key: 'operator' });
+        if (filterInputs.type.value) activeFilters.push({ label: 'Tipo', value: filterInputs.type.value, key: 'type' });
+        if (filterInputs.status.value) activeFilters.push({ label: 'Estado', value: filterInputs.status.value, key: 'status' });
+        if (filterInputs.pmin.value) activeFilters.push({ label: 'P≥', value: filterInputs.pmin.value, key: 'pmin' });
+        if (filterInputs.pmax.value) activeFilters.push({ label: 'P≤', value: filterInputs.pmax.value, key: 'pmax' });
+
+        activeFilters.forEach(filter => {
+          const chip = document.createElement('div');
+          chip.className = 'filter-chip';
+          chip.innerHTML = `
+            <span>${filter.label}: ${filter.value}</span>
+            <button data-key="${filter.key}">✕</button>
+          `;
+          chip.querySelector('button').addEventListener('click', () => {
+            filterInputs[filter.key].value = '';
+            applyFilters();
+          });
+          container.appendChild(chip);
+        });
+      }
+
+      // ========== SORTING ==========
+      function applySorting() {
+        filteredData.sort((a, b) => {
+          let aVal = a[sortField];
+          let bVal = b[sortField];
+
+          if (sortField === 'timestamp') {
+            aVal = new Date(aVal);
+            bVal = new Date(bVal);
+          }
+
+          if (aVal < bVal) return sortOrder === 'asc' ? -1 : 1;
+          if (aVal > bVal) return sortOrder === 'asc' ? 1 : -1;
+          return 0;
+        });
+      }
+
+      document.querySelectorAll('th.sortable').forEach(th => {
+        th.addEventListener('click', () => {
+          const field = th.dataset.sort;
+          if (sortField === field) {
+            sortOrder = sortOrder === 'asc' ? 'desc' : 'asc';
+          } else {
+            sortField = field;
+            sortOrder = 'desc';
+          }
+
+          document.querySelectorAll('th.sortable').forEach(h => {
+            h.classList.remove('sorted-asc', 'sorted-desc');
+          });
+          th.classList.add(`sorted-${sortOrder}`);
+
+          applySorting();
+          renderResults();
+        });
+      });
+
+      // ========== VIEW TOGGLE ==========
+      document.querySelectorAll('.view-toggle button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentView = btn.dataset.view;
+          document.querySelectorAll('.view-toggle button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderResults();
+        });
+      });
+
+      // ========== SELECTION ==========
+      document.getElementById('select-all').addEventListener('click', () => {
+        const pageData = getPageData();
+        pageData.forEach(item => selectedIds.add(item.id));
+        renderResults();
+        updateBulkActions();
+      });
+
+      document.getElementById('deselect-all')?.addEventListener('click', () => {
+        selectedIds.clear();
+        renderResults();
+        updateBulkActions();
+      });
+
+      document.getElementById('table-select-all')?.addEventListener('change', (e) => {
+        const pageData = getPageData();
+        if (e.target.checked) {
+          pageData.forEach(item => selectedIds.add(item.id));
+        } else {
+          pageData.forEach(item => selectedIds.delete(item.id));
+        }
+        renderResults();
+        updateBulkActions();
+      });
+
+      function updateBulkActions() {
+        const bulkActions = document.getElementById('bulk-actions');
+        const count = document.getElementById('selected-count');
+        
+        if (selectedIds.size > 0) {
+          bulkActions.style.display = 'block';
+          count.textContent = `${selectedIds.size} seleccionado${selectedIds.size > 1 ? 's' : ''}`;
+        } else {
+          bulkActions.style.display = 'none';
+        }
+      }
+
+      // ========== RENDER RESULTS ==========
+      function getPageData() {
+        const start = (currentPage - 1) * itemsPerPage;
+        const end = start + itemsPerPage;
+        return filteredData.slice(start, end);
+      }
+
+      function renderResults() {
+        const pageData = getPageData();
+
+        // Update counts
+        document.getElementById('count-shown').textContent = Math.min(filteredData.length, currentPage * itemsPerPage);
+        document.getElementById('count-total').textContent = filteredData.length;
+
+        if (currentView === 'cards') {
+          renderCardsView(pageData);
+          document.getElementById('cards-view').style.display = 'grid';
+          document.getElementById('table-view').style.display = 'none';
+        } else {
+          renderTableView(pageData);
+          document.getElementById('cards-view').style.display = 'none';
+          document.getElementById('table-view').style.display = 'block';
+        }
+
+        renderPagination();
+      }
+
+      function renderCardsView(data) {
+        const container = document.getElementById('cards-view');
+        container.innerHTML = '';
+
+        if (data.length === 0) {
+          container.innerHTML = '<div class="empty-state"><p>No se encontraron resultados</p></div>';
+          return;
+        }
+
+        data.forEach(item => {
+          const card = document.createElement('div');
+          card.className = `card ${selectedIds.has(item.id) ? 'selected' : ''}`;
+          
+          const date = new Date(item.timestamp);
+          const formattedDate = date.toLocaleString('es-ES', { 
+            year: 'numeric', 
+            month: '2-digit', 
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+
+          card.innerHTML = `
+            <input type="checkbox" class="card-checkbox" data-id="${item.id}" ${selectedIds.has(item.id) ? 'checked' : ''} />
+            <div class="card-header" style="margin-left: 32px;">
+              <div class="card-title">
+                ${item.id}
+                <span class="status-badge ${item.estado.toLowerCase().replace('ó', 'o')}">${item.estado}</span>
+              </div>
+            </div>
+            <div class="card-meta">
+              <div class="meta-item"><strong>Fecha:</strong> ${formattedDate}</div>
+              <div class="meta-item"><strong>Tipo:</strong> ${item.tipo.toUpperCase()}</div>
+              <div class="meta-item"><strong>Operador:</strong> ${item.operador}</div>
+              <div class="meta-item"><strong>PN:</strong> ${item.pn ?? 'N/A'} bar</div>
+              <div class="meta-item"><strong>PE:</strong> ${Number(item.pe).toFixed(2)} bar</div>
+              <div class="meta-item"><strong>Presión:</strong> ${item.presion_bar.toFixed(1)} bar</div>
+              <div class="meta-item"><strong>Duración:</strong> ${formatDuration(item.duracion_h)}</div>
+              <div class="meta-item"><strong>Temp:</strong> ${item.fluid_temp.toFixed(1)}°C</div>
+            </div>
+          `;
+
+          // Checkbox handler
+          const checkbox = card.querySelector('.card-checkbox');
+          checkbox.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (checkbox.checked) {
+              selectedIds.add(item.id);
+            } else {
+              selectedIds.delete(item.id);
+            }
+            card.classList.toggle('selected', selectedIds.has(item.id));
+            updateBulkActions();
+          });
+
+          // Card click handler (open detail)
+          card.addEventListener('click', (e) => {
+            if (e.target !== checkbox) {
+              openDetailModal(item);
+            }
+          });
+
+          container.appendChild(card);
+        });
+      }
+
+      function renderTableView(data) {
+        const tbody = document.getElementById('table-body');
+        tbody.innerHTML = '';
+
+        if (data.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 40px;">No se encontraron resultados</td></tr>';
+          return;
+        }
+
+        data.forEach(item => {
+          const tr = document.createElement('tr');
+          tr.className = selectedIds.has(item.id) ? 'selected' : '';
+
+          const date = new Date(item.timestamp);
+          const formattedDate = date.toLocaleString('es-ES', { 
+            year: 'numeric', 
+            month: '2-digit', 
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+
+          tr.innerHTML = `
+            <td><input type="checkbox" class="row-checkbox" data-id="${item.id}" ${selectedIds.has(item.id) ? 'checked' : ''} /></td>
+            <td>${item.id}</td>
+            <td>${formattedDate}</td>
+            <td>${item.tipo.toUpperCase()}</td>
+            <td>${item.pn ?? 'N/A'}</td>
+            <td>${Number(item.pe).toFixed(2)}</td>
+            <td><span class="status-badge ${item.estado.toLowerCase().replace('ó', 'o')}">${item.estado}</span></td>
+            <td>${item.operador}</td>
+            <td>${item.duracion_h.toFixed(2)}</td>
+            <td>${item.presion_bar.toFixed(1)}</td>
+          `;
+
+          const checkbox = tr.querySelector('.row-checkbox');
+          checkbox.addEventListener('change', () => {
+            if (checkbox.checked) {
+              selectedIds.add(item.id);
+            } else {
+              selectedIds.delete(item.id);
+            }
+            tr.classList.toggle('selected', selectedIds.has(item.id));
+            updateBulkActions();
+          });
+
+          tr.addEventListener('click', (e) => {
+            if (e.target !== checkbox && !e.target.closest('input')) {
+              openDetailModal(item);
+            }
+          });
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      // ========== PAGINATION ==========
+      function renderPagination() {
+        const container = document.getElementById('pagination');
+        container.innerHTML = '';
+
+        const totalPages = Math.ceil(filteredData.length / itemsPerPage);
+        
+        if (totalPages <= 1) return;
+
+        // Previous button
+        const prev = document.createElement('button');
+        prev.textContent = '← Anterior';
+        prev.disabled = currentPage === 1;
+        prev.addEventListener('click', () => {
+          currentPage--;
+          renderResults();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        container.appendChild(prev);
+
+        // Page numbers
+        const maxButtons = 7;
+        let startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2));
+        let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+        
+        if (endPage - startPage < maxButtons - 1) {
+          startPage = Math.max(1, endPage - maxButtons + 1);
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+          const btn = document.createElement('button');
+          btn.textContent = i;
+          btn.className = i === currentPage ? 'active' : '';
+          btn.addEventListener('click', () => {
+            currentPage = i;
+            renderResults();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+          container.appendChild(btn);
+        }
+
+        // Next button
+        const next = document.createElement('button');
+        next.textContent = 'Siguiente →';
+        next.disabled = currentPage === totalPages;
+        next.addEventListener('click', () => {
+          currentPage++;
+          renderResults();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        container.appendChild(next);
+      }
+
+      // ========== UTILITY FUNCTIONS ==========
+      function calculateAveragePressure(pressureData) {
+        if (!pressureData || !Array.isArray(pressureData) || pressureData.length === 0) {
+          return null;
+        }
+        
+        // Filtrar datos válidos
+        const validPressures = pressureData
+          .filter(d => d != null && typeof d.pressure === 'number' && !isNaN(d.pressure))
+          .map(d => d.pressure);
+        
+        if (validPressures.length === 0) {
+          return null;
+        }
+        
+        // Calcular promedio
+        const sum = validPressures.reduce((acc, p) => acc + p, 0);
+        return sum / validPressures.length;
+      }
+
+      // ========== DETAIL MODAL ==========
+      function openDetailModal(item) {
+        currentDetailTest = item;
+        const modal = document.getElementById('detail-modal');
+        
+        // ✅ DEBUG: Verificar datos antes de renderizar
+        console.log('📋 Datos del test:', {
+          id: item.id,
+          pressureData: item.pressureData,
+          pressureDataLength: item.pressureData?.length,
+          pressureDataSample: item.pressureData?.slice(0, 3),
+          hasPressureData: !!item.pressureData
+        });
+        
+        // ✅ Calcular presión promedio solo durante el cronómetro
+        const cronometroStart = item.cronometro_start_seconds || 0;
+        const cronometroEnd = item.cronometro_end_seconds || null;
+        
+        let avgPressure = null;
+        if (cronometroEnd !== null && cronometroEnd > cronometroStart) {
+          // Filtrar datos solo entre inicio y fin del cronómetro
+          const datosEnCronometro = item.pressureData.filter(d => 
+            d.time >= cronometroStart && d.time <= cronometroEnd
+          );
+          avgPressure = calculateAveragePressure(datosEnCronometro);
+        } else {
+          // Fallback: todos los datos
+          avgPressure = calculateAveragePressure(item.pressureData);
+        }
+        
+        const pressureValue = avgPressure !== null 
+          ? avgPressure.toFixed(2) 
+          : (item.presion_bar ? item.presion_bar.toFixed(2) : 'N/A');
+        
+        document.getElementById('modal-title').textContent = `Ensayo ${item.id}`;
+        
+        const detailsContainer = document.getElementById('modal-details');
+        const date = new Date(item.timestamp);
+        const formattedDate = date.toLocaleString('es-ES', { 
+          dateStyle: 'full',
+          timeStyle: 'short'
+        });
+
+        detailsContainer.innerHTML = `
+          <div class="detail-item">
+            <span class="detail-label">ID Ensayo</span>
+            <span class="detail-value">${item.id}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Fecha/Hora</span>
+            <span class="detail-value">${formattedDate}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Tipo</span>
+            <span class="detail-value">${item.tipo.toUpperCase()}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Estado</span>
+            <span class="detail-value"><span class="status-badge ${item.estado.toLowerCase().replace('ó', 'o')}">${item.estado}</span></span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Operador</span>
+            <span class="detail-value">${item.operador}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">PN (Nominal)</span>
+            <span class="detail-value">${item.pn ?? 'N/A'} bar</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">PE (Setpoint)</span>
+            <span class="detail-value">${Number(item.pe).toFixed(2)} bar</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Presión Promedio</span>
+            <span class="detail-value">${pressureValue} bar</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Duración</span>
+            <span class="detail-value">${formatDuration(item.duracion_h)}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Temp. fluido</span>
+            <span class="detail-value">${item.fluid_temp.toFixed(1)}°C</span>
+          </div>
+        `;
+
+        // Render chart
+        renderModalChart(item);
+
+        // Load observaciones
+        document.getElementById('modal-notes').value = item.observaciones || '';
+
+        modal.classList.add('active');
+      }
+
+      function renderModalChart(item) {
+        const chartEl = document.getElementById('modal-chart');
+        
+        // ✅ Validación: Verificar que el elemento existe
+        if (!chartEl) {
+          console.error('⚠️ Elemento modal-chart no encontrado');
+          return;
+        }
+        
+        // ✅ Validación: Verificar que hay datos
+        if (!item.pressureData || !Array.isArray(item.pressureData) || item.pressureData.length === 0) {
+          console.warn('⚠️ No hay datos de presión para mostrar', item);
+          chartEl.innerHTML = '<p style="color: var(--text-secondary); padding: 20px; text-align: center;">No hay datos de presión disponibles para este test.</p>';
+          return;
+        }
+        
+        // ✅ Destruir instancia anterior si existe
+        if (modalChartInstance) {
+          modalChartInstance.destroy();
+          modalChartInstance = null;
+        }
+        
+        // ✅ Validación: Verificar que los datos tienen el formato correcto
+        const validData = item.pressureData.filter(d => 
+          d != null && 
+          typeof d.time === 'number' && 
+          typeof d.pressure === 'number' && 
+          !isNaN(d.time) && 
+          !isNaN(d.pressure)
+        );
+        
+        if (validData.length === 0) {
+          console.warn('⚠️ No hay datos válidos de presión', item.pressureData);
+          chartEl.innerHTML = '<p style="color: var(--text-secondary); padding: 20px; text-align: center;">Los datos de presión no son válidos.</p>';
+          return;
+        }
+        
+        // ✅ Obtener tiempos del cronómetro
+        const cronometroStart = item.cronometro_start_seconds || null;
+        const cronometroEnd = item.cronometro_end_seconds || null;
+        
+        // ✅ Extraer arrays de números (formato que espera uPlot)
+        const times = validData.map(d => d.time);
+        const pressures = validData.map(d => d.pressure);
+        const setpoints = validData.map(d => d.setpoint || item.pe || pressures[0]);
+        
+        // ✅ Verificar que los arrays tienen la misma longitud
+        if (times.length !== pressures.length) {
+          console.error('⚠️ Los arrays de tiempo y presión no tienen la misma longitud', {
+            timesLength: times.length,
+            pressuresLength: pressures.length
+          });
+          return;
+        }
+        
+        console.log(`📊 Renderizando gráfico con ${times.length} puntos de datos`);
+        console.log('Ejemplo de datos:', { 
+          time: times.slice(0, 3), 
+          pressure: pressures.slice(0, 3),
+          setpoint: setpoints.slice(0, 3),
+          cronometroStart: cronometroStart,
+          cronometroEnd: cronometroEnd
+        });
+        
+        try {
+          // ✅ Limpiar el contenedor
+          chartEl.innerHTML = '';
+          
+          // ✅ Crear el gráfico con hook para dibujar líneas verticales
+          modalChartInstance = new uPlot({
+            width: chartEl.clientWidth || 800,
+            height: 300,
+            series: [
+              {}, // Serie de tiempo (primera columna)
+              { 
+                label: 'Presión real', 
+                stroke: '#2563eb', 
+                width: 2,
+                points: { show: false }
+              },
+              { 
+                label: 'Setpoint', 
+                stroke: '#16a34a', 
+                width: 2, 
+                dash: [4, 4],
+                points: { show: false }
+              }
+            ],
+            axes: [
+              { 
+                label: 'Tiempo (s)',
+                grid: { show: true },
+                ticks: { show: true }
+              },
+              { 
+                label: 'Presión (bar)',
+                grid: { show: true },
+                ticks: { show: true }
+              }
+            ],
+            scales: {
+              x: {
+                time: false  // ✅ NO usar time scale si es tiempo relativo en segundos
+              }
+            },
+            cursor: {
+              show: true,
+              lock: true
+            },
+            // ✅ Hook para dibujar líneas verticales del cronómetro
+            hooks: {
+              draw: [
+                (u) => {
+                  const { ctx } = u;
+                  const { left, top, width, height } = u.bbox;
+                  
+                  // Dibujar línea de inicio del cronómetro (verde)
+                  if (cronometroStart !== null && cronometroStart >= 0) {
+                    const xPos = u.valToPos(cronometroStart, 'x', true);
+                    
+                    // Verificar que la posición está dentro del área visible
+                    if (xPos >= left && xPos <= left + width) {
+                      ctx.save();
+                      ctx.strokeStyle = '#10b981'; // Verde
+                      ctx.lineWidth = 2;
+                      ctx.setLineDash([6, 3]);
+                      ctx.beginPath();
+                      ctx.moveTo(xPos, top);
+                      ctx.lineTo(xPos, top + height);
+                      ctx.stroke();
+                      ctx.restore();
+                    }
+                  }
+                  
+                  // Dibujar línea de fin del cronómetro (rojo)
+                  if (cronometroEnd !== null && cronometroEnd > 0) {
+                    const xPos = u.valToPos(cronometroEnd, 'x', true);
+                    
+                    // Verificar que la posición está dentro del área visible
+                    if (xPos >= left && xPos <= left + width) {
+                      ctx.save();
+                      ctx.strokeStyle = '#dc2626'; // Rojo
+                      ctx.lineWidth = 2;
+                      ctx.setLineDash([8, 4]);
+                      ctx.beginPath();
+                      ctx.moveTo(xPos, top);
+                      ctx.lineTo(xPos, top + height);
+                      ctx.stroke();
+                      ctx.restore();
+                    }
+                  }
+                }
+              ]
+            }
+          }, [times, pressures, setpoints], chartEl);
+          
+          console.log('✅ Gráfico renderizado correctamente');
+          
+        } catch (error) {
+          console.error('❌ Error creando gráfico:', error);
+          chartEl.innerHTML = `<p style="color: var(--accent-danger); padding: 20px;">Error al crear el gráfico: ${error.message}</p>`;
+        }
+      }
+
+      document.getElementById('close-modal').addEventListener('click', () => {
+        document.getElementById('detail-modal').classList.remove('active');
+      });
+
+      document.getElementById('detail-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'detail-modal') {
+          document.getElementById('detail-modal').classList.remove('active');
+        }
+      });
+
+      function setupDownloadButton(buttonId, buildUrl, extension) {
+        const button = document.getElementById(buttonId);
+        if (!button) return;
+
+        button.addEventListener('click', async () => {
+          if (!currentDetailTest) {
+            alert('Selecciona un ensayo para descargar el archivo.');
+            return;
+          }
+
+          const testId = currentDetailTest.id;
+          const originalText = button.textContent;
+          button.disabled = true;
+          button.textContent = 'Descargando...';
+
+          try {
+            const response = await fetch(buildUrl(testId));
+            if (!response.ok) {
+              const errorText = await response.text();
+              throw new Error(errorText || 'Respuesta no válida del servidor');
+            }
+
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `test_${testId}.${extension}`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+          } catch (error) {
+            console.error(`Error al descargar ${extension.toUpperCase()}:`, error);
+            alert(`Error al descargar ${extension.toUpperCase()}: ${error.message}`);
+          } finally {
+            button.disabled = false;
+            button.textContent = originalText;
+          }
+        });
+      }
+
+      setupDownloadButton(
+        'download-csv',
+        (testId) => `/api/historicos/test/${encodeURIComponent(testId)}/export`,
+        'csv'
+      );
+
+      setupDownloadButton(
+        'download-xlsx',
+        (testId) => `/api/historicos/test/${encodeURIComponent(testId)}/export-xlsx`,
+        'xlsx'
+      );
+
+      document.getElementById('save-notes').addEventListener('click', async () => {
+        if (currentDetailTest) {
+          const notes = document.getElementById('modal-notes').value;
+          const saved = await saveNotes(currentDetailTest.id, notes);
+          
+          if (saved) {
+            currentDetailTest.observaciones = notes;
+            // Update in allData
+            const test = allData.find(t => t.id === currentDetailTest.id);
+            if (test) test.observaciones = notes;
+            alert('Observaciones guardadas correctamente ✓');
+          } else {
+            alert('Error al guardar las observaciones. Intente nuevamente.');
+          }
+        }
+      });
+
+      // ========== STATISTICS ==========
+      // COMENTADO: Sección de estadísticas deshabilitada
+      /*
+      function renderStats() {
+        const statsGrid = document.getElementById('stats-grid');
+        const distributionStats = document.getElementById('distribution-stats');
+
+        // Calculate stats
+        const total = allData.length;
+        const okCount = allData.filter(d => d.estado === 'Completado').length;
+        const failCount = allData.filter(d => d.estado === 'Fallido').length;
+        const abortCount = allData.filter(d => d.estado === 'Abortado').length;
+        const avgPressure = (allData.reduce((sum, d) => sum + d.presion_bar, 0) / total).toFixed(1);
+        const maxPressure = Math.max(...allData.map(d => d.presion_bar)).toFixed(1);
+        const avgDuration = (allData.reduce((sum, d) => sum + d.duracion_h, 0) / total).toFixed(1);
+        const successRate = ((okCount / total) * 100).toFixed(1);
+
+        statsGrid.innerHTML = `
+          <div class="stat-card">
+            <span class="stat-label">Total ensayos</span>
+            <span class="stat-value">${total}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Tasa de éxito</span>
+            <span class="stat-value">${successRate}%</span>
+            <span class="stat-trend up">↑ ${okCount} exitosos</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Presión promedio</span>
+            <span class="stat-value">${avgPressure} bar</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Presión máxima</span>
+            <span class="stat-value">${maxPressure} bar</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Duración promedio</span>
+            <span class="stat-value">${avgDuration} h</span>
+          </div>
+        `;
+
+        distributionStats.innerHTML = `
+          <div class="stat-card">
+            <span class="stat-label">✓ Exitosos</span>
+            <span class="stat-value" style="color: var(--accent-success);">${okCount}</span>
+            <span class="stat-trend">${((okCount/total)*100).toFixed(1)}% del total</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">✗ Fallidos</span>
+            <span class="stat-value" style="color: var(--accent-danger);">${failCount}</span>
+            <span class="stat-trend">${((failCount/total)*100).toFixed(1)}% del total</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">⊗ Abortados</span>
+            <span class="stat-value" style="color: var(--accent-warning);">${abortCount}</span>
+            <span class="stat-trend">${((abortCount/total)*100).toFixed(1)}% del total</span>
+          </div>
+        `;
+
+        renderStatsChart();
+      }
+
+      function renderStatsChart() {
+        const chartEl = document.getElementById('chart');
+        
+        if (chartInstance) {
+          chartInstance.destroy();
+        }
+
+        // Group by day and calculate average
+        const grouped = {};
+        allData.forEach(item => {
+          const date = new Date(item.timestamp).toISOString().split('T')[0];
+          if (!grouped[date]) grouped[date] = { sum: 0, count: 0 };
+          grouped[date].sum += item.presion_bar;
+          grouped[date].count++;
+        });
+
+        const dates = Object.keys(grouped).sort();
+        const times = dates.map(d => new Date(d).getTime() / 1000);
+        const avgPressures = dates.map(d => grouped[d].sum / grouped[d].count);
+
+        chartInstance = new uPlot({
+          width: chartEl.clientWidth,
+          height: 400,
+          series: [
+            {},
+            { label: 'Presión promedio (bar)', stroke: '#2563eb', width: 2, fill: 'rgba(37,99,235,0.1)' }
+          ],
+          axes: [
+            { 
+              label: 'Fecha',
+              values: (self, ticks) => ticks.map(t => new Date(t * 1000).toLocaleDateString('es-ES', { month: 'short', day: 'numeric' }))
+            },
+            { label: 'Presión (bar)' }
+          ],
+          scales: {
+            x: { time: true }
+          }
+        }, [times, avgPressures], chartEl);
+      }
+      */
+
+      // ========== COMPARISON ==========
+      // COMENTADO: Sección de comparación deshabilitada
+      /*
+      document.getElementById('compare-selected')?.addEventListener('click', () => {
+        document.querySelector('[data-tab="compare"]').click();
+      });
+
+      function renderComparison() {
+        const container = document.getElementById('comparison-container');
+        
+        const selectedTests = allData.filter(item => selectedIds.has(item.id));
+
+        if (selectedTests.length < 2) {
+          container.innerHTML = '<div class="empty-state"><p>Selecciona al menos 2 ensayos para comparar</p></div>';
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="comparison-grid">
+            ${selectedTests.map(test => `
+              <div class="comparison-card">
+                <h4>${test.id}</h4>
+                <div class="detail-grid">
+                  <div class="detail-item">
+                    <span class="detail-label">Estado</span>
+                    <span class="detail-value"><span class="status-badge ${test.estado.toLowerCase().replace('ó', 'o')}">${test.estado}</span></span>
+                  </div>
+                  <div class="detail-item">
+                    <span class="detail-label">Tipo</span>
+                    <span class="detail-value">${test.tipo.toUpperCase()}</span>
+                  </div>
+                  <div class="detail-item">
+                    <span class="detail-label">Presión</span>
+                    <span class="detail-value">${test.presion_bar.toFixed(1)} bar</span>
+                  </div>
+                  <div class="detail-item">
+                    <span class="detail-label">Duración</span>
+                    <span class="detail-value">${formatDuration(test.duracion_h)}</span>
+                  </div>
+                  <div class="detail-item">
+                    <span class="detail-label">Operador</span>
+                    <span class="detail-value">${test.operador}</span>
+                  </div>
+                  <div class="detail-item">
+                    <span class="detail-label">Temp</span>
+                    <span class="detail-value">${test.fluid_temp.toFixed(1)}°C</span>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+      */
+
+      // ========== CALENDAR ==========
+      let currentCalendarDate = new Date();
+
+      function renderCalendar() {
+        const year = currentCalendarDate.getFullYear();
+        const month = currentCalendarDate.getMonth();
+
+        document.getElementById('calendar-month-year').textContent = 
+          currentCalendarDate.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+
+        const firstDay = new Date(year, month, 1);
+        const lastDay = new Date(year, month + 1, 0);
+        const startDay = firstDay.getDay();
+        const totalDays = lastDay.getDate();
+
+        const grid = document.getElementById('calendar-grid');
+        grid.innerHTML = '';
+
+        // Day headers
+        ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'].forEach(day => {
+          const header = document.createElement('div');
+          header.style.fontWeight = '700';
+          header.style.textAlign = 'center';
+          header.style.padding = '8px';
+          header.textContent = day;
+          grid.appendChild(header);
+        });
+
+        // Empty cells before first day
+        for (let i = 0; i < startDay; i++) {
+          grid.appendChild(document.createElement('div'));
+        }
+
+        // Days
+        for (let day = 1; day <= totalDays; day++) {
+          const date = new Date(year, month, day);
+          const dateStr = date.toISOString().split('T')[0];
+          
+          const testsOnDay = allData.filter(item => 
+            item.timestamp.startsWith(dateStr)
+          );
+
+          const dayEl = document.createElement('div');
+          dayEl.className = 'calendar-day';
+          if (testsOnDay.length > 0) {
+            dayEl.classList.add('has-tests');
+          }
+          dayEl.innerHTML = `
+            <div>${day}</div>
+            ${testsOnDay.length > 0 ? `<div class="test-count">${testsOnDay.length} test${testsOnDay.length > 1 ? 's' : ''}</div>` : ''}
+          `;
+
+          dayEl.addEventListener('click', () => {
+            showDayTests(dateStr, testsOnDay);
+          });
+
+          grid.appendChild(dayEl);
+        }
+      }
+
+      function showDayTests(date, tests) {
+        const container = document.getElementById('calendar-day-tests');
+        
+        if (tests.length === 0) {
+          container.innerHTML = '<p style="color: var(--text-secondary);">No hay ensayos este día</p>';
+          return;
+        }
+
+        // CAMBIO: Parsear fecha correctamente para evitar problemas de zona horaria
+        const [year, month, day] = date.split('-').map(Number);
+        const dateObj = new Date(year, month - 1, day);
+
+        const formattedDate = dateObj.toLocaleDateString('es-ES', { 
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric'
+        });
+
+        container.innerHTML = `
+          <h5 style="margin-bottom: 12px;">${formattedDate} - ${tests.length} ensayo${tests.length > 1 ? 's' : ''}</h5>
+          <div style="display: grid; gap: 12px;">
+            ${tests.map(test => `
+              <div class="card" style="cursor: pointer;" onclick="openDetailModal(${JSON.stringify(test).replace(/"/g, '&quot;')})">
+                <div class="card-title">
+                  ${test.id}
+                  <span class="status-badge ${test.estado.toLowerCase().replace('ó', 'o')}">${test.estado}</span>
+                </div>
+                <div style="font-size: 13px; color: var(--text-secondary); margin-top: 8px;">
+                  ${test.operador} • ${test.tipo.toUpperCase()} • ${test.presion_bar.toFixed(1)} bar
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      document.getElementById('calendar-prev').addEventListener('click', () => {
+        currentCalendarDate.setMonth(currentCalendarDate.getMonth() - 1);
+        renderCalendar();
+      });
+
+      document.getElementById('calendar-next').addEventListener('click', () => {
+        currentCalendarDate.setMonth(currentCalendarDate.getMonth() + 1);
+        renderCalendar();
+      });
+
+      document.getElementById('calendar-today').addEventListener('click', () => {
+        currentCalendarDate = new Date();
+        renderCalendar();
+      });
+
+      // ========== EXPORT ==========
+      function exportToCSV(data) {
+        const headers = ['ID', 'Fecha', 'Tipo', 'PN', 'PE', 'Estado', 'Operador', 'Duración (h)', 'Presión (bar)', 'Temp (°C)'];
+        
+        const rows = data.map(item => [
+          item.id,
+          new Date(item.timestamp).toLocaleString('es-ES'),
+          item.tipo,
+          item.pn ?? '',
+          Number(item.pe).toFixed(2),
+          item.estado,
+          item.operador,
+          item.duracion_h.toFixed(2),
+          item.presion_bar.toFixed(2),
+          item.fluid_temp.toFixed(1)
+        ]);
+
+        const csvContent = [
+          headers.join(','),
+          ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+        ].join('\n');
+
+        const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `ensayos_${new Date().toISOString().split('T')[0]}.csv`;
+        link.click();
+      }
+
+      function exportToPDF(data) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+
+        doc.setFontSize(16);
+        doc.text('Reporte de Ensayos Hidráulicos', 14, 20);
+        
+        doc.setFontSize(10);
+        doc.text(`Generado: ${new Date().toLocaleString('es-ES')}`, 14, 28);
+        doc.text(`Total de ensayos: ${data.length}`, 14, 34);
+
+        let y = 45;
+        data.forEach((item, idx) => {
+          if (y > 270) {
+            doc.addPage();
+            y = 20;
+          }
+
+          doc.setFontSize(11);
+          doc.setFont(undefined, 'bold');
+          doc.text(`${idx + 1}. ${item.id}`, 14, y);
+          
+          doc.setFont(undefined, 'normal');
+          doc.setFontSize(9);
+          y += 5;
+          doc.text(`Estado: ${item.estado} | Tipo: ${item.tipo} | Operador: ${item.operador}`, 14, y);
+          y += 5;
+          doc.text(`Presión: ${item.presion_bar.toFixed(1)} bar | Duración: ${formatDuration(item.duracion_h)} | Temp: ${item.fluid_temp.toFixed(1)}°C`, 14, y);
+          y += 8;
+        });
+
+        doc.save(`ensayos_${new Date().toISOString().split('T')[0]}.pdf`);
+      }
+
+      document.getElementById('export-selected-csv')?.addEventListener('click', () => {
+        const selectedTests = allData.filter(item => selectedIds.has(item.id));
+        exportToCSV(selectedTests);
+      });
+
+      document.getElementById('export-selected-pdf')?.addEventListener('click', () => {
+        const selectedTests = allData.filter(item => selectedIds.has(item.id));
+        exportToPDF(selectedTests);
+      });
+
+      // ========== UTILITIES ==========
+      function formatDuration(hours) {
+        if (hours < 1) {
+          return `${Math.round(hours * 60)} min`;
+        } else if (hours < 24) {
+          const h = Math.floor(hours);
+          const m = Math.round((hours - h) * 60);
+          return `${h}h ${m}m`;
+        } else {
+          const days = Math.floor(hours / 24);
+          const h = Math.floor(hours % 24);
+          return `${days}d ${h}h`;
+        }
+      }
+
+      function debounce(func, wait) {
+        let timeout;
+        return function executedFunction(...args) {
+          const later = () => {
+            clearTimeout(timeout);
+            func(...args);
+          };
+          clearTimeout(timeout);
+          timeout = setTimeout(later, wait);
+        };
+      }
+
+      // ========== INITIALIZATION ==========
+      initializeData();
+
+      document.getElementById('close-btn').addEventListener('click', () => {
+        window.close();
+      });
+
+      document.getElementById('refresh-data').addEventListener('click', async () => {
+        await initializeData();
+        alert('Datos actualizados ✓');
+      });
+
+      // Make openDetailModal global for calendar
+      window.openDetailModal = openDetailModal;
+
+      // ========== SELECTOR DE CARPETA LOCAL ==========
+      document.getElementById('browse-folder').addEventListener('click', () => {
+        document.getElementById('folder-modal').classList.add('active');
+      });
+
+      document.getElementById('close-folder-modal').addEventListener('click', () => {
+        document.getElementById('folder-modal').classList.remove('active');
+      });
+
+      document.getElementById('folder-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'folder-modal') {
+          document.getElementById('folder-modal').classList.remove('active');
+        }
+      });
+
+      document.getElementById('search-folder-btn').addEventListener('click', async () => {
+        const folderPath = document.getElementById('folder-path-input').value.trim();
+        
+        if (!folderPath) {
+          alert('Por favor ingresa una ruta válida');
+          return;
+        }
+        
+        isLoading = true;
+        showLoading();
+        
+        try {
+          const response = await fetch('/api/history/search-local', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ folder_path: folderPath })
+          });
+          
+          const data = await response.json();
+          
+          if (data.ok) {
+            allData = data.tests;
+            filteredData = [...allData];
+            applyFilters();
+            renderResults();
+            document.getElementById('folder-modal').classList.remove('active');
+            alert(`✓ ${data.total} tests encontrados`);
+          } else {
+            alert(`Error: ${data.message}`);
+          }
+        } catch (error) {
+          console.error('Error:', error);
+          alert('Error al buscar en la carpeta');
+        } finally {
+          isLoading = false;
+          hideLoading();
+        }
+      });
+    </script>
+  </body>
+</html>

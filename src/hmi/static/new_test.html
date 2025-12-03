@@ -1,0 +1,613 @@
+﻿<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nuevo Test - Banco de Pruebas</title>
+    <style>
+      :root { color-scheme: light; font-family: "Segoe UI", system-ui, sans-serif; }
+      body { margin:0; background:#0f172a; color:#111827; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+      .modal { width:min(820px, 100%); background:#ffffff; border-radius:18px; box-shadow:0 30px 55px rgba(15,23,42,0.4); padding:26px 32px 32px; display:flex; flex-direction:column; gap:22px; }
+      .modal-header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+      .modal-header h1 { margin:0; font-size:24px; }
+      .muted { color:#6b7280; font-size:13px; margin-top:4px; }
+      form { display:flex; flex-direction:column; gap:20px; }
+      fieldset { border:1px solid #e2e8f0; border-radius:16px; padding:18px 20px; display:flex; flex-direction:column; gap:14px; }
+      legend { padding:0 6px; font-weight:600; font-size:14px; }
+      .grid-two { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:16px; }
+      .grid-three { display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:16px; }
+      .field { display:flex; flex-direction:column; gap:6px; }
+      label { font-weight:600; font-size:13px; color:#334155; }
+      input[type="text"], input[type="number"], input[type="datetime-local"], input[type="time"], select { padding:10px 12px; border:1px solid #d1d5db; border-radius:10px; font-size:14px; background:#f8fafc; color:#111827; }
+      input[readonly] { background:#f1f5f9; color:#475569; cursor:not-allowed; }
+      input[type="radio"], input[type="checkbox"] { accent-color:#2563eb; }
+      .radio-grid { display:grid; gap:16px; }
+      .radio-grid.two-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .radio-column { display:flex; flex-direction:column; gap:12px; }
+      .radio-card { border:1px solid #dbeafe; border-radius:12px; padding:12px; display:flex; gap:10px; background:#f8fafc; align-items:flex-start; }
+      .radio-card input { margin-top:2px; }
+      .checklist { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; }
+      .footer { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+      .actions { display:flex; gap:12px; flex-wrap:wrap; }
+      .danger-note { background:#fef3c7; color:#92400e; border-radius:10px; padding:10px 12px; font-size:13px; }
+      .btn { border:0; border-radius:10px; padding:10px 16px; font-weight:600; cursor:pointer; font-size:14px; }
+      .btn-primary { background:#2563eb; color:#ffffff; box-shadow:0 4px 12px rgba(37,99,235,0.35); }
+      .btn-light { background:#f8fafc; color:#1f2937; border:1px solid #d1d5db; }
+      .hidden { display:none; }
+      @media (max-width:560px) {
+        body { padding:16px; }
+        .modal { padding:22px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h1>Nuevo Test</h1>
+          <p class="muted">Configurar parametros y checklist antes de iniciar el ensayo.</p>
+        </div>
+        <button id="btn-back" type="button" class="btn btn-light">Cerrar</button>
+      </div>
+
+      <form id="new-test-form">
+        <fieldset>
+          <legend>Identificacion</legend>
+          <div class="grid-two">
+            <div class="field">
+              <label for="operator">Operario</label>
+              <input id="operator" name="operator" type="text" placeholder="Nombre y apellido" required />
+            </div>
+            <div class="field">
+              <label for="nro_lote">Lote</label>
+              <input id="nro_lote" name="nro_lote" type="text" />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset id="mode-section">
+          <legend>Modo de ejecución</legend>
+          <div class="field" id="mode-field">
+            <select id="mode" name="mode">
+              <option value="automatico" selected>Automático</option>
+              <option value="manual">Manual</option>
+            </select>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Rama de ensayo</legend>
+          <div class="field">
+            <label for="branch">Seleccionar rama</label>
+            <select id="branch" name="branch" required>
+              <option value="" disabled selected hidden>Seleccionar rama</option>
+              <option value="rama_a">Rama A</option>
+              <option value="rama_b">Rama B</option>
+            </select>
+          </div>
+        </fieldset>
+
+        
+
+        <fieldset id="type-section">
+          <legend>Tipo de ensayo</legend>
+          <div class="field" id="test-type-field">
+            <div class="radio-grid two-columns">
+              <div class="radio-column">
+                <label class="radio-card"><input type="radio" name="test-type" value="6m" checked /> 6 minutos</label>
+                <label class="radio-card"><input type="radio" name="test-type" value="1h" /> 1 hora</label>
+              </div>
+              <div class="radio-column">
+                <label class="radio-card"><input type="radio" name="test-type" value="1000h" /> 1000 horas</label>
+                <label class="radio-card"><input type="radio" name="test-type" value="custom" /> Custom (fuera de norma)</label>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset id="preset-section">
+
+          <legend>Ensayos normados</legend>
+          <!-- Fila 1: Dimensiones + PN + Designación -->
+          <div class="grid-three" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:16px;">
+            <div class="field">
+              <label for="diameter">Diámetro exterior De (mm)</label>
+              <input id="diameter" name="diameter" type="number" step="0.1" min="0" placeholder="Ej: 110" required />
+            </div>
+            <div class="field">
+              <label for="thickness">Espesor e (mm)</label>
+              <input id="thickness" name="thickness" type="number" step="0.1" min="0" placeholder="Ej: 10" required />
+            </div>
+            <div class="field">
+              <label for="pn">PN</label>
+              <input id="pn" name="pn" type="number" step="0.1" min="0" required />
+            </div>
+            <div class="field" style="grid-column: 1 / -1;">
+              <label for="designacion_tubo">Designación</label>
+              <input id="designacion_tubo" name="designacion_tubo" type="text" readonly />
+            </div>
+          </div>
+
+          <!-- Fila 2: Alpha y Pe -->
+          <div class="grid-three">
+            <div class="field">
+              <label for="sigma">Alpha asignado</label>
+              <input id="sigma" name="sigma" type="text" readonly />
+            </div>
+            <div class="field">
+              <label for="pe">Pe (bar)</label>
+              <input id="pe" name="pe" type="text" readonly />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset id="custom-section" class="hidden">
+          <legend>Ensayo custom</legend>
+          <div class="grid-two">
+            <div class="field">
+              <label for="p-set">Presion objetivo (bar)</label>
+              <input id="p-set" name="p-set" type="number" step="0.1" min="0" placeholder="35" />
+            </div>
+            <div class="field">
+              <label for="control-band">Banda de control (bar)</label>
+              <input id="control-band" type="number" step="0.1" min="0" placeholder="Ej: 1.0" />
+            </div>
+            <div class="field">
+              <label for="duration">Duracion (hh:mm:ss)</label>
+              <input id="duration" name="duration" type="text" placeholder="00:30:00" />
+            </div>
+            <div class="field">
+              <label for="diameter-custom">Diámetro exterior De (mm) (opcional)</label>
+              <input id="diameter-custom" type="number" step="0.1" min="0" placeholder="Ej: 110" />
+            </div>
+            <div class="field">
+              <label for="thickness-custom">Espesor e (mm) (opcional)</label>
+              <input id="thickness-custom" type="number" step="0.1" min="0" placeholder="Ej: 10" />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Checklist de seguridad</legend>
+          <div class="checklist">
+            <label><input type="checkbox" name="chk" value="purgado" /> Purgado</label>
+            <label><input type="checkbox" name="chk" value="valvulas" /> Valvulas verificadas</label>
+            <label><input type="checkbox" name="chk" value="probeta" /> Probeta OK</label>
+            <label><input type="checkbox" name="chk" value="epp" /> EPP completo</label>
+          </div>
+        </fieldset>
+
+        <div class="danger-note hidden" id="warning-long">Duracion superior a 100 horas. Se solicitara confirmacion antes de iniciar.</div>
+
+        <div class="footer">
+          <div class="muted">Los datos seran enviados al PLC para iniciar el ensayo.</div>
+          <div class="actions">
+            <button type="button" id="cancel" class="btn btn-light">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Iniciar ensayo</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <script>
+      const TYPE_PRESETS = {
+        "6m": { alpha: 4.7, duration_h: 0.1 },
+        "1h": { alpha: 4.2, duration_h: 1 },
+        "1000h": { alpha: 2.9, duration_h: 1000 }
+      };
+
+      const form = document.getElementById('new-test-form');
+      const presetSection = document.getElementById('preset-section');
+      const customSection = document.getElementById('custom-section');
+      const deltaInput = document.getElementById('delta'); // legacy (no longer used)
+      const warningLong = document.getElementById('warning-long');
+      const sigmaInput = document.getElementById('sigma');
+      const pnInput = document.getElementById('pn');
+      const peInput = document.getElementById('pe');
+      const durationText = document.getElementById('duration');
+      const bandRadios = document.querySelectorAll('input[name="band"]');
+      const controlBandInput = document.getElementById('control-band');
+      const diameterCustomInput = document.getElementById('diameter-custom');
+      const thicknessCustomInput = document.getElementById('thickness-custom');
+      const branchSelect = document.getElementById('branch');
+      const branchOptions = Array.from(branchSelect ? branchSelect.querySelectorAll('option') : []).filter((opt) => opt.value);
+      branchOptions.forEach((opt) => { if (!opt.dataset.label) opt.dataset.label = opt.textContent.trim(); });
+      const testTypeRadios = Array.from(document.querySelectorAll('input[name="test-type"]'));
+      const modeSelect = document.getElementById('mode');
+      const testTypeSection = document.getElementById('type-section');
+      const testTypeField = document.getElementById('test-type-field');
+      let lastAutoType = '6m';
+
+      // Lote y dimensiones/designación
+      const loteInput = document.getElementById('nro_lote');
+      const diameterInput = document.getElementById('diameter');
+      const thicknessInput = document.getElementById('thickness');
+      const designacionInput = document.getElementById('designacion_tubo');
+
+      let lastActiveTests = [];
+
+      function normalizeMode(value) {
+        if (value === undefined || value === null) return 'automatico';
+        const lower = value.toString().toLowerCase();
+        if (['automatico', 'automático', 'automatic', 'auto'].includes(lower)) return 'automatico';
+        if (['manual'].includes(lower)) return 'manual';
+        return 'automatico';
+      }
+
+      const getSelectedMode = () => modeSelect?.value || 'automatico';
+      const getSelectedModeKey = () => normalizeMode(getSelectedMode());
+
+      const currentTestType = () => testTypeRadios.find((radio) => radio.checked)?.value || '6m';
+
+      function isManualMode() {
+        return getSelectedModeKey() === 'manual';
+      }
+
+      function applyOccupiedBranches(tests) {
+        if (Array.isArray(tests)) {
+          lastActiveTests = tests;
+        } else if (!Array.isArray(lastActiveTests)) {
+          lastActiveTests = [];
+        }
+        const occupied = new Set();
+        lastActiveTests.forEach((test) => {
+          if (!test || test.branch_id == null) return;
+          const status = (test.status || '').toLowerCase();
+          if (['aborted', 'completed', 'finished'].includes(status)) return;
+          occupied.add(String(test.branch_id));
+        });
+        branchOptions.forEach((opt) => {
+          // Solo procesar opciones que están visibles (no ocultas por el modo)
+          if (opt.style.display === 'none' || opt.value === '') return;
+          
+          const baseLabel = opt.dataset.label || opt.textContent;
+          let label = baseLabel;
+          let disable = false;
+          
+          if (occupied.has(opt.value)) {
+            disable = true;
+            label = `${baseLabel} (ocupada)`;
+          } else {
+            label = baseLabel;
+          }
+          
+          opt.disabled = disable;
+          opt.textContent = label;
+        });
+        if (branchSelect) {
+          const current = branchSelect.value;
+          if (!current) return;
+          const selectedOption = branchOptions.find((opt) => opt.value === current);
+          if (selectedOption && selectedOption.disabled) {
+            branchSelect.value = '';
+          }
+        }
+      }
+
+
+      function requestOccupiedBranches() {
+        if (!window.opener) return;
+        try {
+          window.opener.postMessage({ type: 'request-active-tests' }, window.location.origin);
+        } catch (err) {
+          console.warn('No se pudo solicitar ramas activas', err);
+        }
+      }
+
+      window.addEventListener('message', (event) => {
+        if (event.origin !== window.location.origin) return;
+        const data = event.data || {};
+        if (Array.isArray(data.tests) && data.type === 'active-tests') {
+          applyOccupiedBranches(data.tests);
+        }
+      });
+      function syncTypeSections() {
+        const manual = isManualMode();
+        const type = currentTestType();
+        if (testTypeSection) {
+          testTypeSection.classList.toggle('hidden', manual);
+        }
+        if (testTypeField) {
+          testTypeField.classList.toggle('hidden', manual);
+        }
+        testTypeRadios.forEach((radio) => {
+          radio.disabled = manual;
+        });
+        if (manual) {
+          presetSection.classList.add('hidden');
+          customSection.classList.add('hidden');
+          presetSection.disabled = true;
+          customSection.disabled = true;
+          pnInput.value = '';
+          sigmaInput.value = '';
+          peInput.value = '';
+          pnInput.removeAttribute('required');
+          // limpiar requireds
+          document.getElementById('diameter')?.removeAttribute('required');
+          document.getElementById('thickness')?.removeAttribute('required');
+          controlBandInput?.removeAttribute('required');
+          durationText.value = '';
+          warningLong.classList.add('hidden');
+          return;
+        }
+
+        presetSection.disabled = false;
+        customSection.disabled = false;
+        const isCustom = type === 'custom';
+        presetSection.classList.toggle('hidden', isCustom);
+        customSection.classList.toggle('hidden', !isCustom);
+        if (isCustom) {
+          // Custom: dims opcionales, PN no requerido, control band requerido
+          pnInput.value = '';
+          pnInput.removeAttribute('required');
+          sigmaInput.value = '';
+          peInput.value = '';
+          document.getElementById('diameter')?.removeAttribute('required');
+          document.getElementById('thickness')?.removeAttribute('required');
+          controlBandInput?.setAttribute('required', 'required');
+          if (durationText) durationText.focus();
+        } else {
+          // Normado: dims + PN requeridos, control band no requerido
+          controlBandInput?.removeAttribute('required');
+          document.getElementById('diameter')?.setAttribute('required', 'required');
+          document.getElementById('thickness')?.setAttribute('required', 'required');
+          pnInput.value = '';
+          peInput.value = '';
+          setPresetValues(type);
+        }
+      }
+
+      function applyMode(value) {
+        if (value === 'manual') {
+          lastAutoType = currentTestType();
+        } else if (lastAutoType) {
+          const target = testTypeRadios.find((radio) => radio.value === lastAutoType);
+          if (target) target.checked = true;
+        }
+        syncTypeSections();
+        
+        if (branchSelect) {
+          Array.from(branchSelect.options).forEach((opt) => {
+            opt.style.display = '';
+            opt.disabled = opt.value === '';
+          });
+        }
+        
+        applyOccupiedBranches();
+        requestOccupiedBranches();
+      }
+
+      (function initDefaults() {
+        setPresetValues('6m');
+        pnInput.value = '';
+        peInput.value = '';
+        applyMode(getSelectedMode());
+        requestOccupiedBranches();
+      })();
+
+      function setPresetValues(type) {
+        const preset = TYPE_PRESETS[type];
+        if (!preset) {
+          sigmaInput.value = '';
+          peInput.value = '';
+          pnInput.removeAttribute('required');
+          return;
+        }
+        sigmaInput.value = preset.alpha.toFixed(1);
+        pnInput.setAttribute('required', 'required');
+        if (pnInput.value) {
+          const pn = parseFloat(pnInput.value);
+          if (!Number.isNaN(pn)) {
+            peInput.value = (pn * preset.alpha).toFixed(1);
+          }
+        } else {
+          peInput.value = '';
+        }
+        // Actualizar designación con valores actuales
+        try { updateDesignacion(); } catch (e) {}
+      }
+
+      function updateDesignacion() {
+        // Usar dimensiones según tipo: en custom usar campos opcionales
+        const isCustom = currentTestType() === 'custom';
+        const d = parseFloat((isCustom ? diameterCustomInput?.value : diameterInput?.value) || '');
+        const e = parseFloat((isCustom ? thicknessCustomInput?.value : thicknessInput?.value) || '');
+        const pn = isCustom ? NaN : parseFloat(pnInput?.value || '');
+        const hasD = !Number.isNaN(d) && d > 0;
+        const hasE = !Number.isNaN(e) && e > 0;
+        const hasPN = !Number.isNaN(pn) && pn > 0;
+        const dim = (hasD || hasE) ? `(${hasD ? d : ''}${hasD && hasE ? ' x ' : ''}${hasE ? e : ''})` : '';
+        const suf = hasPN ? ` ${pn}` : '';
+        const text = (dim + suf).trim();
+        if (designacionInput) designacionInput.value = text || '';
+      }
+
+      testTypeRadios.forEach((radio) => {
+        radio.addEventListener('change', () => {
+          if (isManualMode()) return;
+          lastAutoType = radio.value;
+          syncTypeSections();
+        });
+      });
+
+      modeSelect?.addEventListener('change', (event) => {
+        applyMode(event.target.value);
+      });
+
+      pnInput.addEventListener('input', () => {
+        if (isManualMode()) return;
+        const type = currentTestType();
+        const preset = TYPE_PRESETS[type];
+        if (!preset) return;
+        const pn = parseFloat(pnInput.value || '0');
+        if (Number.isNaN(pn)) {
+          peInput.value = '';
+          try { updateDesignacion(); } catch (e) {}
+          return;
+        }
+        peInput.value = (pn * preset.alpha).toFixed(1);
+        try { updateDesignacion(); } catch (e) {}
+      });
+
+      // Refrescar designación al cambiar dimensiones (normado o custom)
+      diameterInput?.addEventListener('input', () => { try { updateDesignacion(); } catch (e) {} });
+      thicknessInput?.addEventListener('input', () => { try { updateDesignacion(); } catch (e) {} });
+      diameterCustomInput?.addEventListener('input', () => { try { updateDesignacion(); } catch (e) {} });
+      thicknessCustomInput?.addEventListener('input', () => { try { updateDesignacion(); } catch (e) {} });
+
+      bandRadios.forEach((radio) => radio.addEventListener('change', () => {
+        if (isManualMode()) return;
+        const value = document.querySelector('input[name="band"]:checked')?.value || 'percent';
+        deltaInput.classList.toggle('hidden', value !== 'delta');
+        if (value !== 'delta') deltaInput.value = '';
+      }));
+
+      durationText?.addEventListener('input', () => {
+        const parsed = parseDuration(durationText.value.trim());
+        if (!Number.isNaN(parsed)) {
+          showLongWarning(parsed);
+        }
+      });
+
+      function parseDuration(text) {
+        if (!text) return 0;
+        const parts = text.split(':').map((v) => parseInt(v, 10));
+        if (parts.length < 2 || parts.some((n) => Number.isNaN(n))) return NaN;
+        const [hh, mm, ss = 0] = parts;
+        return hh + mm / 60 + ss / 3600;
+      }
+
+      function showLongWarning(hours) {
+        warningLong.classList.toggle('hidden', !(hours > 100));
+      }
+
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const selectedMode = getSelectedMode();
+        const manualMode = selectedMode === 'manual';
+        const type = currentTestType();
+        const operator = document.getElementById('operator').value.trim();
+        if (!operator) { alert('Definir operario'); return; }
+
+        const branch = branchSelect.value;
+        if (!branch) { alert('Seleccionar la rama de ensayo.'); branchSelect.focus(); return; }
+
+        const checklist = Array.from(document.querySelectorAll('input[type="checkbox"][name="chk"]:checked'));
+        if (checklist.length < 4) { alert('Completar checklist de seguridad.'); return; }
+
+        let durationHours = 0;
+        if (!manualMode) {
+          if (TYPE_PRESETS[type]) {
+            durationHours = TYPE_PRESETS[type].duration_h;
+          } else {
+            const parsed = parseDuration(durationText.value.trim());
+            if (Number.isNaN(parsed) || parsed <= 0) { alert('Duracion custom invalida.'); return; }
+            durationHours = parsed;
+          }
+
+          showLongWarning(durationHours);
+          if (durationHours > 100 && !confirm('La duracion supera 100 horas. Confirmar inicio?')) {
+            return;
+          }
+        } else {
+          warningLong.classList.add('hidden');
+        }
+
+        const payload = {
+          operator,
+          branch_id: branch,
+          checklist: checklist.map((c) => c.value),
+          unit: 'bar',
+          mode: selectedMode,
+          nro_lote: (loteInput?.value || '').trim(),
+        };
+
+        // Validar dimensiones y agregar a payload según tipo
+        if (type !== 'custom') {
+          const dVal = parseFloat(diameterInput?.value || '0');
+          const eVal = parseFloat(thicknessInput?.value || '0');
+          if (!(dVal > 0)) { alert('Definir diámetro exterior (mm) > 0'); diameterInput?.focus(); return; }
+          if (!(eVal > 0)) { alert('Definir espesor (mm) > 0'); thicknessInput?.focus(); return; }
+          payload.diameter_mm = dVal;
+          payload.thickness_mm = eVal;
+          payload.designacion_tubo = designacionInput?.value || '';
+        } else {
+          const dValC = parseFloat(diameterCustomInput?.value || '0');
+          const eValC = parseFloat(thicknessCustomInput?.value || '0');
+          if (dValC > 0) payload.diameter_mm = dValC;
+          if (eValC > 0) payload.thickness_mm = eValC;
+          // Designación en custom (sin PN)
+          const hasD = dValC > 0;
+          const hasE = eValC > 0;
+          payload.designacion_tubo = (hasD || hasE) ? `(${hasD ? dValC : ''}${hasD && hasE ? ' x ' : ''}${hasE ? eValC : ''})` : '';
+        }
+
+        if (manualMode) {
+          payload.test_type = 'manual';
+          payload.duration_h = 0;
+        } else {
+          payload.test_type = type;
+          payload.duration_h = durationHours;
+
+          if (TYPE_PRESETS[type]) {
+            const alpha = TYPE_PRESETS[type].alpha;
+            const pnRaw = pnInput.value.trim();
+            if (!pnRaw) { alert('Definir PN para el ensayo seleccionado.'); pnInput.focus(); return; }
+            const pn = parseFloat(pnRaw);
+            if (Number.isNaN(pn) || pn <= 0) { alert('PN invalido.'); pnInput.focus(); return; }
+            const pe = pn * alpha;
+            sigmaInput.value = alpha.toFixed(1);
+            peInput.value = pe.toFixed(1);
+            payload.alpha = alpha;
+            payload.sigma = alpha;
+            payload.pn_bar = pn;
+            payload.pe_bar = pe;
+          } else {
+            payload.pressure_target = parseFloat(document.getElementById('p-set').value || '0');
+            const bandVal = parseFloat(controlBandInput?.value || '0');
+            if (!(bandVal > 0)) { alert('Definir banda de control (bar) > 0'); controlBandInput?.focus(); return; }
+            payload.band_delta = bandVal;
+
+            if (payload.pressure_target && (payload.pressure_target < 0 || payload.pressure_target > 60)) {
+              alert('Presion objetivo fuera de rango (0-60 bar).');
+              return;
+            }
+          }
+        }
+
+        try {
+          const res = await fetch('/api/test/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || data.ok === false) throw new Error(data.reason || 'Error en inicio de test');
+          if (window.opener) {
+            try {
+              window.opener.postMessage({ type: 'test-started', test: data.test || {} }, window.location.origin);
+            } catch (err) {
+              console.warn('PostMessage fallo', err);
+            }
+          }
+          alert('Ensayo iniciado');
+          window.opener?.focus();
+          window.close();
+        } catch (err) {
+          alert(err.message || 'Error al iniciar test');
+        }
+      });
+
+      document.getElementById('cancel').onclick = () => window.close();
+      document.getElementById('btn-back').onclick = () => window.close();
+
+      window.addEventListener('pageshow', () => {
+        const type = document.querySelector('input[name="test-type"]:checked').value;
+        setPresetValues(type);
+      });
+    </script>
+  </body>
+</html>
+
+
+

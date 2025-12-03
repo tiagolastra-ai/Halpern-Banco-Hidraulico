@@ -1,0 +1,65 @@
+Ventana principal
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ HEADER                                                                       │
+│ Banco de Pruebas | Estado: ● VERDE | Ensayo activo: T-YYYYMMDD-HHMMSS-tt-op  │
+│ Operario: ________ | Tipo: [6m/1h/1000h/Custom] | Unidad: [bar/Pa/MPa]       │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────── CONTROLES ──────────────┐  ┌─────────────── GRÁFICO EN VIVO ───────────────┐
+│ [Nuevo Test]  [Pausar]  [ABORTAR]     │  │ Presión vs Tiempo (SSE)                         │
+│ Motor: [ON/OFF]  Válv. despres.: [ ]  │  │ Frec. sensado: 1 s | Frec. display: 1/10/60 s  │
+│ Modo: [PRUEBA] (válv. prop. bloqueada)│  │ ┌───────────────────────────────────────────┐  │
+│ Umbrales: OverP=__bar  Alarma=__bar   │  │ │ ••• Serie en vivo (downsampling LTTB)     │  │
+│                                       │  │ └───────────────────────────────────────────┘  │
+│ **Indicadores grandes**               │  │ P actual: __  P prom.: __  T fluido: __°C      │
+│  - P actual: __ (unidad)              │  │ % válvula: __   Motor: ON/OFF  Despres.: ON/OFF│
+│  - P prom. ensayo: __                 │  └────────────────────────────────────────────────┘
+│  - T fluido: __ °C                    │
+│  - % válvula: __ %                    │  ┌──────────────────── LOGS (últimos 50) ─────────┐
+│  - Motor: ON/OFF                      │  │ [hh:mm:ss][INFO] evento...                     │
+│  - Válvula on/off: ON/OFF             │  │ [hh:mm:ss][WARN] aviso...                      │
+│                                       │  │ [hh:mm:ss][ERROR] alarma...                    │
+│ [Histórico] (abre popup)              │  │ Filtro severidad: (●) Info (●) Warn (●) Error │
+└───────────────────────────────────────┘  └────────────────────────────────────────────────┘
+Ventana nuevo test
+┌───────────────────────────── NUEVO TEST (popup) ─────────────────────────────┐ [X]
+│ Operario: [____________________]                                             │
+│ Fecha/Hora: [YYYY-MM-DD HH:MM]                                               │
+│ Tipo de ensayo: ( ) 6 min   ( ) 1 h   ( ) 1000 h   ( ) Custom (fuera de norma)│
+│ Unidad de trabajo: [ bar | Pa | MPa ]                                        │
+│                                                                              │
+│ Si 6 min / 1 h / 1000 h:                                                     │
+│  α asignado: [4.7 | 4.2 | 2.9]   PN (bar): [____]   → Pe = α · PN: [____]     │
+│                                                                              │
+│ Si Custom:                                                                   │
+│  P_set: [____] (en unidad seleccionada)                                      │
+│  Banda de control:  (●) ±3%  ( ) ±ΔP [____] (unidad)  [ajustable]            │
+│  Duración: [hh:mm:ss]                                                        │
+│  Fluido: [ Agua (defecto) | ... ]                                            │
+│                                                                              │
+│ Checklist seguridad:  [ ] Purgado  [ ] Válvulas ok  [ ] Probeta ok  [ ] EPP  │
+│ Validaciones: presión 0–60 bar (equiv.), banda ≥ ±0,1 bar o ±1%, confirmación│
+│ si duración > 100 h.                                                         │
+│                                                                              │
+│ [Cancelar]                                         [Iniciar Ensayo]          │
+└──────────────────────────────────────────────────────────────────────────────┘
+Ventana Historico
+┌──────────────────────────── HISTÓRICO (popup) ───────────────────────────────┐ [X]
+│ Filtros:                                                                     │
+│  ID: [________]   Fecha: [desde]–[hasta]   Operario: [_____]   Tipo: [▼]     │
+│  PN (si aplica): [____]   Estado: [OK/Fail/Abortado]                         │
+│  Duración: [min]–[max]   Presión (Pe o P_set): [min]–[max] (en bar)          │
+│ Ordenar por: (●) Fecha/Hora  ( ) Duración  ( ) Presión   [Asc/Desc]          │
+│                                                                              │
+│ Resultados:                                                                  │
+│  ▸ T-YYYYMMDD-HHMMSS-1h-Ana_Garcia  | PN 10 | Pe 42 bar | OK | Oper: Ana |02:│
+│  ▸ T-YYYYMMDD-HHMMSS-cu-Luis_Martine| Pset 35±3% | OK | Oper: Luis |03:40    │
+│                                                                              │
+│ Visualización: (●) Gráfica   ( ) Tabla                                       │
+│ ┌──────────────────────────────────────────────────────────────────────────┐ │
+│ │ GRÁFICA: Presión vs Tiempo (reconstruida)  — downsampling LTTB          │ │
+│ │ TABLA: t_iso | P_bar | P_Pa/MPa | T_°C | motor | valv_% | evento        │ │
+│ └──────────────────────────────────────────────────────────────────────────┘ │
+│ Stats: P pico=__  P prom=__  σ=__  eventos=__                               │
+│ [Descargar PDF]     [Exportar CSV]     [Copiar ID]                           │
+└──────────────────────────────────────────────────────────────────────────────┘

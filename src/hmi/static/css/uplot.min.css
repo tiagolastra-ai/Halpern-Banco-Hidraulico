@@ -1,0 +1,3 @@
+/* Minimal space reserved for uPlot. Replace with real CSS if bundling locally. */
+.uplot { font-family: ui-sans-serif, system-ui, -apple-system; }
+

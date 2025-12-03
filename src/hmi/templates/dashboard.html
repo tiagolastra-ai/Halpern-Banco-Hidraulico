@@ -1,0 +1,151 @@
+﻿<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Banco de Pruebas - HMI (Simulacion)</title>
+    <link rel="stylesheet" href="/static/css/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="app-header">
+        <div class="header-left">
+          <div class="header-brand">
+            <img src="/static/logo_HALPERN.webp" alt="Logo Halpern" class="brand-logo" />
+            <div class="brand-meta">
+              <span class="brand">Banco de Pruebas</span>
+              <span class="app-version">v{{ app_version }}</span>
+            </div>
+          </div>
+          <div class="header-info">
+            <div class="headline">
+              <span class="label">Estado:</span>
+              <span id="conn-status" class="status-pill status-disconnected">Desconectado</span>
+              <span class="divider" id="divider-test-info">|</span>
+              <span class="label" id="label-test">Ensayo activo:</span>
+              <span id="active-test" class="value-inline">--</span>
+              <span class="divider" id="divider-designacion">|</span>
+              <span class="label" id="label-designacion">Designación:</span>
+              <span id="active-designacion" class="value-inline">--</span>
+              <span class="divider" id="divider-lote">|</span>
+              <span class="label" id="label-lote">Lote:</span>
+              <span id="active-lote" class="value-inline">--</span>
+            </div>
+            <div class="subline" id="header-subline">
+              <span>Operario: <strong id="active-operator">--</strong></span>
+              <span>Tipo: <strong id="active-type">--</strong></span>
+              <span>Unidad: <strong id="active-unit">bar</strong></span><span>Rama: <strong id="active-branch">--</strong></span>
+            </div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="btn-abort" class="btn btn-danger">Abortar</button>
+          <button id="btn-new-test" class="btn btn-primary">Nuevo Test</button>
+          <button id="btn-history" class="btn btn-light">Historico</button>
+          <img src="/static/logo_DINVENT.png" alt="Logo DINVENT" class="brand-logo" style="height: 48px; width: auto; margin-left: 12px;" />
+        </div>
+      </header>
+
+      <main class="layout">        <div id="test-tabs" class="tab-bar"></div>
+        
+        <section id="alarm-banner" class="banner hidden">
+          <div class="banner-title">Sobrepresion</div>
+          <div class="banner-msg">
+            Presion >= 65 bar. Revisar condiciones.
+            <button id="ack-alarm" class="btn btn-small btn-light">Silenciar</button>
+          </div>
+        </section>
+
+        <div class="layout-grid">
+          <section id="controls-panel" class="panel controls">
+            <div class="controls-grid">
+              <div class="control-block">
+                <h3>Motor</h3>
+                <div class="button-group">
+                  <button id="motor-on" class="btn btn-toggle">ON</button>
+                  <button id="motor-off" class="btn btn-toggle btn-active">OFF</button>
+                </div>
+              </div>
+              <div class="control-block">
+                <h3>Valvula despres.</h3>
+                <div class="button-group">
+                  <button id="vent-open" class="btn btn-toggle">Abrir</button>
+                  <button id="vent-close" class="btn btn-toggle btn-active">Cerrar</button>
+                </div>
+              </div>
+              <div class="control-block slider-block">
+                <h3>Valvula proporcional</h3>
+                <input id="valve" type="range" min="0" max="100" step="0.5" />
+                <div class="slider-label">
+                  <span id="valve-label">0.0%</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel chart-panel">
+            <div class="panel-header">
+              <h2>Presion vs Tiempo</h2>
+              <div class="chart-meta">Frec. sensado: 1 s | Frec. display: 1 / 10 / 60 s</div>
+            </div>
+            <div id="chart" class="chart"></div>
+            <div class="chart-legend">Serie en vivo (downsampling LTTB)</div>
+          </section>
+
+          <section class="panel indicators">
+            <h3>Indicadores</h3>
+            <div class="indicator-grid">
+              <div class="indicator">
+                <span class="indicator-label">Presion colector</span>
+                <span class="indicator-value"><span id="kpi-colector">--</span> bar</span>
+              </div>
+              <div class="indicator">
+                <span class="indicator-label">Presion actual</span>
+                <span class="indicator-value"><span id="kpi-pressure">--</span> <span id="indicator-unit">bar</span></span>
+              </div>
+              <div class="indicator">
+                <span class="indicator-label">Presion setpoint</span>
+                <span class="indicator-value"><span id="kpi-setpoint">--</span> bar</span>
+              </div>
+              <div class="indicator">
+                <span class="indicator-label">Temperatura fluido</span>
+                <span class="indicator-value"><span id="kpi-temp">--</span> °C</span>
+              </div>
+              <div class="indicator">
+                <span class="indicator-label">Tiempo transcurrido</span>
+                <span class="indicator-value"><span id="kpi-timer">--</span></span>
+              </div>
+              <div class="indicator">
+                <span class="indicator-label">Estado valvula rama</span>
+                <span class="indicator-value"><span id="kpi-valve">--</span></span>
+              </div>
+              <div class="indicator">
+                <span class="indicator-label">Estado del ensayo</span>
+                <span class="indicator-value"><span id="kpi-status">--</span></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel logs-panel">
+            <div class="panel-header">
+              <h3>Logs recientes</h3>
+              <div class="log-filters">
+                <label><input type="checkbox" checked /> Info</label>
+                <label><input type="checkbox" checked /> Warn</label>
+                <label><input type="checkbox" checked /> Error</label>
+              </div>
+            </div>
+            <div id="logs" class="logs"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <script src="https://unpkg.com/uplot@1.6.30/dist/uPlot.iife.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/uplot@1.6.30/dist/uPlot.min.css" />
+    <script src="/static/js/dashboard.js"></script>
+  </body>
+</html>
+
+
+

@@ -1,0 +1,309 @@
+flowchart TD
+  %% ============================================================================
+  %% DIAGRAMA DE FLUJO DE RAMA - IMPLEMENTACIÓN REAL
+  %% Basado en src/main_simple.py líneas 686-1600
+  %% Estados reales implementados en el código (verificado Enero 2025)
+  %% NOTA: pressurizing y depressurizing_colector son ESTADOS UNIFICADOS
+  %% ============================================================================
+
+  %% Estados Principales (Flujo Normal)
+  STARTING["🚀 STARTING<br/>Inicialización del ensayo<br/>- Parámetros validados<br/>- Solicitar acceso al colector<br/>- SIEMPRE transición a WAITING_FOR_COLECTOR"]
+  
+  WAITING_FOR_COLECTOR["⏳ WAITING_FOR_COLECTOR<br/>Esperando acceso al colector<br/>- Cola FIFO implementada<br/>- ColectorResourceManager<br/>- Posición en cola mostrada<br/>- Propósito: pressurizing/repressurizing/completion/aborting<br/>- Verificación cada iteración (~200ms)<br/>- Log cada 10s<br/>- Guarda evento al entrar y salir"]
+  
+  PRESSURIZING["📈 PRESSURIZING<br/>ESTADO UNIFICADO con 4 contextos:<br/>1. initial: Rama ABIERTA, rampa 60s, target Pe×1.015 → FINE_TUNING<br/>2. repress_phase1: Rama CERRADA, rampa 60s, igualar rama → EQUILIBRATING_PHASE2 (repress)<br/>3. completion_phase1: Rama CERRADA, rampa 60s, igualar rama → EQUILIBRATING_PHASE2 (completion)<br/>4. abort_phase1: Rama CERRADA, rampa 60s, igualar rama → EQUILIBRATING_PHASE2 (abort)<br/>- Actualización válvula cada iteración<br/>- Timeout: 65s (60s + 5s margen)"]
+  
+  FINE_TUNING["🎯 FINE_TUNING<br/>Ajuste fino de presión<br/>- Control adaptativo (paso según error)<br/>- Ajuste cada 1.5s<br/>- Tolerancia adaptativa según setpoint<br/>- Máximo 25 iteraciones<br/>- Si error mayor 1bar y max iter → ERROR<br/>- Si error menor 1bar → HOLDING"]
+  
+  HOLDING["⏸️ HOLDING<br/>Manteniendo presión estable<br/>- Verificación estabilidad adaptativa<br/>- Tiempo estabilización: 2-3s según presión<br/>- Si sale de banda → FINE_TUNING<br/>- Al estabilizar: Cerrar rama ON/OFF<br/>- Iniciar cronómetro<br/>- Transición a DEPRESSURIZING_COLECTOR<br/>- Contexto: initial (presurización) o after_repress (represurización)"]
+  
+  DEPRESSURIZING_COLECTOR["🔽 DEPRESSURIZING_COLECTOR<br/>ESTADO UNIFICADO con 4 contextos:<br/>1. initial: Rama CERRADA, rampa 30s, P_col menor 2.0 bar → TEST_RUNNING<br/>2. after_repress: Rama CERRADA, rampa 30s, P_col menor 2.0 bar → TEST_RUNNING<br/>3. completion: Rama ABIERTA, rampa 5s, P_rama menor 0.5 bar → COMPLETED_CLEANUP<br/>4. abort: Rama ABIERTA, rampa 5s, P_rama menor 0.5 bar → ABORTED_CLEANUP<br/>- Timeout según contexto<br/>- Motor OFF al finalizar<br/>- Liberar colector"]
+  
+  TEST_RUNNING["▶️ TEST_RUNNING<br/>Ensayo en ejecución<br/>- Cronómetro activo (desde cierre rama)<br/>- Monitoreo presión cada 1s<br/>- Detección caída: mayor 1.5% del setpoint<br/>- Log cada 10s<br/>- Verificación finalización por tiempo<br/>- Si caída detectada → SIEMPRE WAITING_FOR_COLECTOR<br/>- Si finalización por tiempo → SIEMPRE WAITING_FOR_COLECTOR<br/>- Si aborto solicitado → SIEMPRE WAITING_FOR_COLECTOR"]
+
+  %% Estados de Finalización (2 Fases + estado unificado)
+  COMPLETING_PHASE1["✅ COMPLETING_PHASE1<br/>Fase 1: Inicia PRESSURIZING<br/>- Cambia a PRESSURIZING contexto completion_phase1<br/>- Rama CERRADA, rampa 60s<br/>- Target: Presión actual de rama<br/>- Tolerancia: ±0.5 bar<br/>- Timeout: 65s<br/>- Si pierde colector → WAITING_FOR_COLECTOR"]
+  
+  COMPLETED_CLEANUP["🎉 COMPLETED_CLEANUP<br/>Limpieza final<br/>- Generar reporte en BD<br/>- Status: COMPLETED<br/>- Remover de active_tests<br/>- Rama disponible"]
+  
+  %% Estados de Aborto (2 Fases + estado unificado)
+  ABORTING_PHASE1["🛑 ABORTING_PHASE1<br/>Fase 1: Inicia PRESSURIZING<br/>- Cambia a PRESSURIZING contexto abort_phase1<br/>- Rama CERRADA, rampa 60s<br/>- Target: Presión actual de rama<br/>- Tolerancia: ±0.5 bar<br/>- Timeout: 65s<br/>- Capturar posición válvula para despresurización<br/>- Si pierde colector → WAITING_FOR_COLECTOR"]
+  
+  ABORTED_CLEANUP["❌ ABORTED_CLEANUP<br/>Limpieza tras aborto<br/>- Generar reporte en BD<br/>- Status: ABORTED<br/>- Remover de active_tests<br/>- Rama disponible"]
+  
+  %% Estado Unificado de Equilibrado (Fase 2)
+  EQUILIBRATING_PHASE2["⚖️ EQUILIBRATING_PHASE2<br/>ESTADO UNIFICADO Fase 2: Equilibrar presiones<br/>Contextos: 'completion', 'abort', o 'repressurizing'<br/>- Abrir válvula ON/OFF rama<br/>- Esperar 3s para equilibrio<br/>- Verificación presiones iguales<br/>- Si contexto 'repressurizing' → FINE_TUNING<br/>- Si contexto 'completion'/'abort' → DEPRESSURIZING_COLECTOR<br/>- Contexto determina siguiente estado"]
+
+  %% Estado de Error
+  ERROR["⚠️ ERROR<br/>Estado de error<br/>- Timeout rampa mayor 65s con error mayor 2bar<br/>- Error ajuste fino mayor 1bar después de 25 iter<br/>- Requiere intervención manual"]
+
+  %% ============================================================================
+  %% FLUJO PRINCIPAL - INICIO DE ENSAYO
+  %% ============================================================================
+  
+  STARTING -->|SIEMPRE| WAITING_FOR_COLECTOR
+  
+  WAITING_FOR_COLECTOR -->|Colector disponible purpose pressurizing| PRESSURIZING
+  WAITING_FOR_COLECTOR -->|Colector disponible purpose repressurizing| PRESSURIZING
+  WAITING_FOR_COLECTOR -->|Colector disponible purpose completion| COMPLETING_PHASE1
+  WAITING_FOR_COLECTOR -->|Colector disponible purpose aborting| ABORTING_PHASE1
+  WAITING_FOR_COLECTOR -->|Colector ocupado| WAITING_FOR_COLECTOR
+  
+  %% ============================================================================
+  %% PRESURIZACIÓN Y AJUSTE (PRESSURIZING contexto initial)
+  %% ============================================================================
+  
+  PRESSURIZING -->|Contexto initial presion alcanzada target| FINE_TUNING
+  PRESSURIZING -->|Contexto initial timeout 65s error mayor 2bar| ERROR
+  PRESSURIZING -->|Contexto initial timeout 65s error menor 2bar| FINE_TUNING
+  PRESSURIZING -->|Contexto initial pierde acceso colector| WAITING_FOR_COLECTOR
+  
+  FINE_TUNING -->|Presion en banda error aceptable| HOLDING
+  FINE_TUNING -->|Error mayor 1bar despues 25 iter| ERROR
+  FINE_TUNING -->|Error menor 1bar despues 25 iter| HOLDING
+  
+  HOLDING -->|Presion estable tiempo suficiente| DEPRESSURIZING_COLECTOR
+  HOLDING -->|Sale de banda| FINE_TUNING
+  
+  %% ============================================================================
+  %% PRESURIZACIÓN FASE 1 REPRESURIZACIÓN (PRESSURIZING contexto repress_phase1)
+  %% ============================================================================
+  
+  PRESSURIZING -->|Contexto repress_phase1 P_col aprox P_rama contexto repressurizing| EQUILIBRATING_PHASE2
+  PRESSURIZING -->|Contexto repress_phase1 timeout 65s contexto repressurizing| EQUILIBRATING_PHASE2
+  PRESSURIZING -->|Contexto repress_phase1 pierde acceso colector| WAITING_FOR_COLECTOR
+  
+  %% ============================================================================
+  %% REPRESURIZACIÓN UNIFICADA (EQUILIBRATING → FINE_TUNING → HOLDING)
+  %% ============================================================================
+  
+  EQUILIBRATING_PHASE2 -->|Contexto repressurizing equilibrio 3s completado| FINE_TUNING
+  
+  %% ============================================================================
+  %% PREPARACIÓN PARA ENSAYO (DEPRESSURIZING_COLECTOR contexto initial/after_repress)
+  %% ============================================================================
+  
+  DEPRESSURIZING_COLECTOR -->|Contexto initial P_col menor 2.0 bar rampa completa 30s| TEST_RUNNING
+  DEPRESSURIZING_COLECTOR -->|Contexto initial timeout 35s| TEST_RUNNING
+  DEPRESSURIZING_COLECTOR -->|Contexto after_repress P_col menor 2.0 bar rampa completa 30s| TEST_RUNNING
+  DEPRESSURIZING_COLECTOR -->|Contexto after_repress timeout 35s| TEST_RUNNING
+  DEPRESSURIZING_COLECTOR -->|Verificacion finalizacion por tiempo| COMPLETING_PHASE1
+  
+  %% ============================================================================
+  %% ENSAYO EN CURSO
+  %% ============================================================================
+  
+  TEST_RUNNING -->|Caida presion mayor 1.5 por ciento SIEMPRE| WAITING_FOR_COLECTOR
+  TEST_RUNNING -->|Finalizacion por tiempo SIEMPRE| WAITING_FOR_COLECTOR
+  TEST_RUNNING -->|Aborto solicitado SIEMPRE| WAITING_FOR_COLECTOR
+  
+  %% ============================================================================
+  %% FINALIZACIÓN (2 FASES + estado unificado)
+  %% ============================================================================
+  
+  COMPLETING_PHASE1 -->|Cambia a PRESSURIZING contexto completion_phase1| PRESSURIZING
+  COMPLETING_PHASE1 -->|Pierde acceso al colector| WAITING_FOR_COLECTOR
+  
+  PRESSURIZING -->|Contexto completion_phase1 P_col aprox P_rama completada contexto completion| EQUILIBRATING_PHASE2
+  PRESSURIZING -->|Contexto completion_phase1 timeout 65s contexto completion| EQUILIBRATING_PHASE2
+  PRESSURIZING -->|Contexto completion_phase1 pierde acceso colector| WAITING_FOR_COLECTOR
+  
+  EQUILIBRATING_PHASE2 -->|Equilibrio 3s completado contexto completion| DEPRESSURIZING_COLECTOR
+  
+  %% ============================================================================
+  %% FINALIZACIÓN POST-COMPLETION (DEPRESSURIZING_COLECTOR contexto completion)
+  %% ============================================================================
+  
+  DEPRESSURIZING_COLECTOR -->|Contexto completion P_rama menor 0.5 bar rampa completa 5s| COMPLETED_CLEANUP
+  DEPRESSURIZING_COLECTOR -->|Contexto completion timeout 40s| COMPLETED_CLEANUP
+  
+  COMPLETED_CLEANUP -->|Test removido| END_DEAD_END[" "]
+  
+  %% ============================================================================
+  %% ABORTO (2 FASES + estado unificado)
+  %% ============================================================================
+  
+  ABORTING_PHASE1 -->|Cambia a PRESSURIZING contexto abort_phase1| PRESSURIZING
+  ABORTING_PHASE1 -->|Pierde acceso al colector| WAITING_FOR_COLECTOR
+  
+  PRESSURIZING -->|Contexto abort_phase1 P_col aprox P_rama completada contexto abort| EQUILIBRATING_PHASE2
+  PRESSURIZING -->|Contexto abort_phase1 timeout 65s contexto abort| EQUILIBRATING_PHASE2
+  PRESSURIZING -->|Contexto abort_phase1 pierde acceso colector| WAITING_FOR_COLECTOR
+  
+  EQUILIBRATING_PHASE2 -->|Equilibrio 3s completado contexto abort| DEPRESSURIZING_COLECTOR
+  
+  %% ============================================================================
+  %% ABORTO POST-ABORT (DEPRESSURIZING_COLECTOR contexto abort)
+  %% ============================================================================
+  
+  DEPRESSURIZING_COLECTOR -->|Contexto abort P_rama menor 0.5 bar rampa completa 5s| ABORTED_CLEANUP
+  DEPRESSURIZING_COLECTOR -->|Contexto abort timeout 40s| ABORTED_CLEANUP
+  
+  ABORTED_CLEANUP -->|Test removido| END_DEAD_END
+  
+  %% ============================================================================
+  %% ERROR
+  %% ============================================================================
+  
+  ERROR -->|Intervención manual| END_DEAD_END
+  
+  %% ============================================================================
+  %% ESTILOS
+  %% ============================================================================
+  
+  classDef waitStyle fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+  classDef activeStyle fill:#fff9c4,stroke:#f57c00,stroke-width:2px
+  classDef runningStyle fill:#c8e6c9,stroke:#388e3c,stroke-width:2px
+  classDef errorStyle fill:#ffcdd2,stroke:#d32f2f,stroke-width:3px
+  classDef successStyle fill:#a5d6a7,stroke:#2e7d32,stroke-width:2px
+  classDef abortStyle fill:#ffebee,stroke:#d32f2f,stroke-width:3px
+  classDef endStyle fill:#f5f5f5,stroke:#9e9e9e,stroke-width:1px
+  
+  class WAITING_FOR_COLECTOR waitStyle
+  class STARTING,PRESSURIZING,FINE_TUNING,HOLDING,DEPRESSURIZING_COLECTOR,EQUILIBRATING_PHASE2 activeStyle
+  class TEST_RUNNING runningStyle
+  class COMPLETING_PHASE1,COMPLETED_CLEANUP successStyle
+  class ABORTING_PHASE1,ABORTED_CLEANUP abortStyle
+  class ERROR errorStyle
+  class END_DEAD_END endStyle
+
+  %% ============================================================================
+  %% NOTAS ADICIONALES
+  %% ============================================================================
+  %%
+  %% NOTA IMPORTANTE - WAITING_FOR_COLECTOR:
+  %% Todos los procesos que requieren el colector DEBEN pasar por
+  %% WAITING_FOR_COLECTOR, independientemente de si el colector está
+  %% libre o no. Esto garantiza:
+  %% - Trazabilidad completa: cada entrada/salida se guarda como evento
+  %% - Gestión consistente de la cola FIFO
+  %% - Visualización clara del estado "en espera" en la HMI
+  %% - Verificación continua cada iteración (~200ms) del loop de control
+  %%
+  %% FLUJOS OBLIGATORIOS:
+  %% - STARTING → SIEMPRE → WAITING_FOR_COLECTOR
+  %% - TEST_RUNNING (represurización) → SIEMPRE → WAITING_FOR_COLECTOR
+  %% - TEST_RUNNING (completion) → SIEMPRE → WAITING_FOR_COLECTOR
+  %% - TEST_RUNNING (aborto) → SIEMPRE → WAITING_FOR_COLECTOR
+  %% - Cualquier estado (aborto comando) → SIEMPRE → WAITING_FOR_COLECTOR
+  %%
+  %% CONFIGURACIÓN (src/config.py):
+  %% - INITIAL_PRESSURIZE_RAMP_TIME_S = 60.0 s
+  %% - DEPRESSURIZE_RAMP_TIME_S = 5.0 s (para completion/abort)
+  %% - REPRESSURIZE_RAMP_TIME_S = 60.0 s
+  %% - REPRESS_PREVENTIVE_PERCENT = 1.5%
+  %% - Rampa despresurización inicial/after_repress = 30.0 s (hardcoded en código)
+  %%
+  %% PRESSURIZING - ESTADO UNIFICADO:
+  %% Este estado maneja 4 contextos diferentes mediante 'pressurize_context':
+  %% 1. 'initial': Presurización inicial del ensayo
+  %%    - Rama ABIERTA
+  %%    - Rampa: 60s (4→20mA)
+  %%    - Target: Pe_set × 1.015 (+1.5%)
+  %%    - Verificar: P_rama >= target - tolerancia
+  %%    - Timeout: 65s (60s + 5s)
+  %%    - Siguiente: FINE_TUNING (si OK) o ERROR (si error >2bar)
+  %% 2. 'repress_phase1': Fase 1 de represurización
+  %%    - Rama CERRADA
+  %%    - Rampa: 60s (4→20mA)
+  %%    - Target: Presión actual de rama
+  %%    - Verificar: P_col ≈ P_rama (±0.5 bar)
+  %%    - Timeout: 65s (60s + 5s)
+  %%    - Siguiente: EQUILIBRATING_PHASE2 (contexto 'repressurizing')
+  %% 3. 'completion_phase1': Fase 1 de finalización
+  %%    - Rama CERRADA
+  %%    - Rampa: 60s (4→20mA)
+  %%    - Target: Presión actual de rama
+  %%    - Verificar: P_col ≈ P_rama (±0.5 bar)
+  %%    - Timeout: 65s (60s + 5s)
+  %%    - Siguiente: EQUILIBRATING_PHASE2 (contexto 'completion')
+  %% 4. 'abort_phase1': Fase 1 de aborto
+  %%    - Rama CERRADA
+  %%    - Rampa: 60s (4→20mA)
+  %%    - Target: Presión actual de rama
+  %%    - Verificar: P_col ≈ P_rama (±0.5 bar)
+  %%    - Timeout: 65s (60s + 5s)
+  %%    - Siguiente: EQUILIBRATING_PHASE2 (contexto 'abort')
+  %%
+  %% EQUILIBRATING_PHASE2 - ESTADO UNIFICADO:
+  %% Este estado maneja 3 contextos mediante 'equilibrate_context':
+  %% 1. 'repressurizing': Fase 2 de represurización
+  %%    - Esperar 4s de estabilización (válvula proporcional fija)
+  %%    - Abrir válvula ON/OFF rama
+  %%    - Esperar 3s adicionales para equilibrio
+  %%    - Verificar presiones iguales
+  %%    - Total: 7s (4s estabilización + 3s equilibrio)
+  %%    - Al completar: FINE_TUNING (para ajustar fino hasta setpoint×1.01)
+  %% 2. 'completion': Fase 2 de finalización
+  %%    - Esperar 4s de estabilización (válvula proporcional fija)
+  %%    - Abrir válvula ON/OFF rama
+  %%    - Esperar 3s adicionales para equilibrio
+  %%    - Verificar presiones iguales
+  %%    - Total: 7s (4s estabilización + 3s equilibrio)
+  %%    - Al completar: DEPRESSURIZING_COLECTOR contexto 'completion'
+  %% 3. 'abort': Fase 2 de aborto
+  %%    - Esperar 4s de estabilización (válvula proporcional fija)
+  %%    - Abrir válvula ON/OFF rama
+  %%    - Esperar 3s adicionales para equilibrio
+  %%    - Verificar presiones iguales
+  %%    - Total: 7s (4s estabilización + 3s equilibrio)
+  %%    - Al completar: DEPRESSURIZING_COLECTOR contexto 'abort'
+  %%
+  %% DEPRESSURIZING_COLECTOR - ESTADO UNIFICADO:
+  %% Este estado maneja 4 contextos diferentes mediante 'depress_context':
+  %% 1. 'initial': Después de presurización inicial
+  %%    - Rama CERRADA
+  %%    - Rampa: 30s (20mA → 4mA)
+  %%    - Verificar: P_col < 2.0 bar
+  %%    - Timeout: 35s (30s + 5s)
+  %%    - Siguiente: TEST_RUNNING
+  %% 2. 'after_repress': Después de represurización
+  %%    - Rama CERRADA
+  %%    - Rampa: 30s (20mA → 4mA)
+  %%    - Verificar: P_col < 2.0 bar
+  %%    - Timeout: 35s (30s + 5s)
+  %%    - Siguiente: TEST_RUNNING
+  %% 3. 'completion': Fase 3 de finalización
+  %%    - Rama ABIERTA
+  %%    - Rampa: 5s (posición actual → 4mA)
+  %%    - Verificar: P_rama < 0.5 bar
+  %%    - Timeout: 40s desde inicio rampa
+  %%    - Siguiente: COMPLETED_CLEANUP
+  %% 4. 'abort': Fase 3 de aborto
+  %%    - Rama ABIERTA
+  %%    - Rampa: 5s (posición Fase 1 → 4mA)
+  %%    - Verificar: P_rama < 0.5 bar
+  %%    - Timeout: 40s desde inicio rampa
+  %%    - Siguiente: ABORTED_CLEANUP
+  %%
+  %% TOLERANCIAS ADAPTATIVAS:
+  %% - Setpoint menor o igual 30 bar: ±0.3 bar
+  %% - Setpoint menor o igual 50 bar: ±0.5 bar
+  %% - Setpoint mayor 50 bar: ±0.8 bar
+  %%
+  %% ESTABILIZACIÓN HOLDING:
+  %% - Setpoint mayor 50 bar: 2.0 s
+  %% - Setpoint menor o igual 50 bar: 3.0 s
+  %%
+  %% CRONÓMETRO:
+  %% - Se inicia cuando se cierra la rama ON/OFF en HOLDING
+  %% - Se detiene cuando se completa o aborta el test
+  %%
+  %% REPRESURIZACIÓN:
+  %% - Detección automática cuando presión cae mayor 1.5% del setpoint
+  %% - Fase 1: PRESSURIZING contexto repress_phase1 (Rama CERRADA, 60s rampa, igualar rama)
+  %% - Fase 2: EQUILIBRATING_PHASE2 con contexto repressurizing (4s estabilización + 3s equilibrio, rama abierta)
+  %% - Fase 3: FINE_TUNING para ajustar fino hasta setpoint × 1.01
+  %% - Fase 4: HOLDING para estabilizar
+  %% - Al completar → DEPRESSURIZING_COLECTOR contexto after_repress → TEST_RUNNING
+  %%
+  %% FINALIZACIÓN/ABORTO:
+  %% - Fase 1: PRESSURIZING con contexto completion_phase1/abort_phase1 (60s rampa)
+  %% - Fase 2: EQUILIBRATING_PHASE2 unificado con contexto completion/abort (4s estabilización + 3s equilibrio, rama abierta)
+  %% - Fase 3: DEPRESSURIZING_COLECTOR con contexto completion/abort (5s rampa, rama abierta)
+  %%
+  %% LIMPIEZA:
+  %% - Tests en estados *_cleanup se remueven de active_tests
+  %% - No vuelven a STARTING automáticamente
+  %% - Estado se mantiene hasta próxima creación de test
+  %%

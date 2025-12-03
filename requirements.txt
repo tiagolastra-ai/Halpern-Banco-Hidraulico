@@ -1,0 +1,23 @@
+# Hardware dependencies para Raspberry Pi
+smbus2>=0.4.2  # Para comunicación I2C con Arduino (gemelo digital)
+RPi.GPIO>=0.7.1  # Para control GPIO en Raspberry Pi (necesario para hardware prototipo)
+adafruit-blinka>=8.19.0  # Para board, busio (necesario para hardware prototipo)
+adafruit-circuitpython-ads1x15>=2.2.9  # Para ADS1115 ADC (necesario para hardware prototipo)
+adafruit-circuitpython-mcp4725>=1.4.0  # Para MCP4725 DAC (necesario para hardware prototipo)
+
+# Framework web y servidor (versiones exactas del proyecto)
+fastapi==0.115.0
+uvicorn==0.30.6
+sse-starlette==2.1.2
+jinja2==3.1.4
+python-multipart==0.0.9
+openpyxl>=3.1.2
+
+# Utilidades del sistema
+psutil>=5.9.0
+
+# Cliente HTTP (opcional)
+requests==2.31.0
+
+# NOTA: matplotlib eliminado - solo se usa en tests
+# NOTA: uvloop eliminado de uvicorn[standard] - requiere compilación y no es necesario

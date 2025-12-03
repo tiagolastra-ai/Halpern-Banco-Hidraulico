@@ -1,0 +1,17 @@
+import socket
+
+print("=" * 60)
+print("BANCO DE PRUEBAS - PROTOTIPO - INFO DE CONEXION")
+print("=" * 60)
+print("\n[HOTSPOT ACTIVO]")
+print("  SSID: BancoPruebas")
+print("  Password: 12345678")
+print("  IP Raspberry Pi: 192.168.4.1")
+print("\n[ACCESO WEB]")
+print("  URL: http://192.168.4.1:8000")
+print("  o también: http://bancopruebas.local:8000")
+print("\n[INSTRUCCIONES]")
+print("  1. Conectar tu PC a la red WiFi 'BancoPruebas'")
+print("  2. Abrir navegador")
+print("  3. Ir a: http://192.168.4.1:8000")
+print("=" * 60)

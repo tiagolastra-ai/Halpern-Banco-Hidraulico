@@ -1,0 +1,102 @@
+flowchart TD
+  %% ============================================================================
+  %% DIAGRAMA DE FLUJO DEL BANCO - Sistema Hidráulico de Pruebas
+  %% Incluye: POST, Recuperación post-blackout, Estados de seguridad
+  %% ============================================================================
+
+  %% Estados principales
+  BOOT["🔌 BOOT<br/>Inicio del sistema"]
+  POST["🔍 POST<br/>Power-On Self Test<br/>- Sensores presión<br/>- Sensor temperatura<br/>- Válvulas digitales<br/>- 24V supply OK"]
+  POST_RETRY["⚠️ POST Retry<br/>Intento N/3"]
+  CHECK_PREV["🔎 Detección ensayos previos<br/>Query SQLite: status='RUNNING'"]
+  
+  RECOVERY["🔄 RECOVERY AUTOMÁTICO<br/>Recuperación post-blackout<br/>- Leer presión actual ramas<br/>- Evaluar delta vs Pe_set<br/>- Guardar P_after_blackout<br/>- Decisión automática:<br/>  • En banda → SUPV<br/>  • -2% a -20% → COLECTOR (repr. 10 intentos)<br/>  • ≥20% → STANDBY (despresurizar)<br/>- ⚠️ NO despresurizar si recuperable"]
+  
+  SAFE["🛡️ SAFE<br/>Estado seguro<br/>- Motor OFF<br/>- Proporcional 0% (4mA, abierta a tanque)<br/>- ON/OFF abrir temporalmente (pin=1)<br/>- Despresurizar ramas + colector<br/>- Luego cerrar ON/OFF (pin=0)"]
+  FAULT["❌ FAULT<br/>Falla crítica<br/>Requiere intervención técnica"]
+  
+  STANDBY["⏸️ STANDBY<br/>Sistema depresurizado<br/>- Motor OFF<br/>- Proporcional 0% (4mA, abierta)<br/>- ON/OFF cerradas (NC, pin=0)<br/>- Colector P ≈ 0 bar<br/>- Ramas pueden tener presión residual"]
+  
+  PURGA["🌊 PURGA AUTOMÁTICA<br/>Ciclo de purgado<br/>- Motor ON<br/>- Proporcional baja presión (~8 mA)<br/>- ON/OFF abiertas (pin=1)<br/>- Fluido circula por todo el sistema"]
+  
+  READY["✓ READY<br/>Sistema listo<br/>- Sin presión<br/>- Ramas disponibles<br/>- Checklist OK"]
+  
+  COLECTOR["⬆️ COLECTOR<br/>Control presión colector<br/>P_col = max(Pe_ramas_activas)<br/>- Motor ON<br/>- Proporcional: cerrar gradualmente (rampa)<br/>- ON/OFF ramas: cerradas (esperando)<br/>- PRIORIDAD: Represurización > Nuevos ensayos"]
+  
+  SUPV["👁️ SUPERVISIÓN<br/>Control paralelo de ramas<br/>- Motor: ON (o OFF si estables >10min)<br/>- ON/OFF ramas: cerradas (aisladas)<br/>- Monitoreo presión por rama<br/>- Represurización ILIMITADA<br/>- Cola FIFO para múltiples ramas<br/>- Detección fugas críticas (≥20%)<br/>- Sobrepresión = ALARMA + LOG<br/>- ⏱️ CRONÓMETROS NUNCA PAUSAN"]
+
+  %% ============================================================================
+  %% FLUJO DE INICIO Y POST
+  %% ============================================================================
+  
+  BOOT --> POST
+  
+  POST -->|POST OK| CHECK_PREV
+  POST -->|POST Fail<br/>Intento < 3| POST_RETRY
+  POST_RETRY -->|Reintentar| POST
+  POST -->|POST Fail<br/>3 intentos| FAULT
+  
+  %% ============================================================================
+  %% DETECCIÓN DE ENSAYOS PREVIOS (BLACKOUT)
+  %% ============================================================================
+  
+  CHECK_PREV -->|No hay ensayos previos| STANDBY
+  CHECK_PREV -->|Ensayos activos detectados<br/>Posible blackout| RECOVERY
+  
+  RECOVERY -->|P en banda<br/>Delta < 2%| SUPV
+  RECOVERY -->|P fuera banda<br/>-2% a -20%| COLECTOR
+  RECOVERY -->|Fuga crítica<br/>≥20%| SAFE
+  
+  %% ============================================================================
+  %% FLUJO PRINCIPAL - NUEVO ENSAYO
+  %% ============================================================================
+  
+  STANDBY -->|Checklist OK<br/>P < 0.3 bar| READY
+  STANDBY -->|P residual > 0.3 bar<br/>Sin test previo| SAFE
+  
+  READY -->|Cmd Iniciar<br/>Purgado requerido| PURGA
+  READY -->|Cmd Iniciar<br/>Purgado OK| COLECTOR
+  
+  PURGA -->|Tiempo cumplido| COLECTOR
+  
+  %% ============================================================================
+  %% OPERACIÓN CONTINUA
+  %% ============================================================================
+  
+  COLECTOR -->|P_col alcanzada<br/>Cerrar ON/OFF ramas| SUPV
+  COLECTOR -->|Timeout rampa<br/>T > T_rampa_max| SAFE
+  
+  SUPV -->|Represurización<br/>requerida| COLECTOR
+  SUPV -->|Ajuste presión<br/>requerido| COLECTOR
+  SUPV -->|Todas ramas<br/>finalizadas| STANDBY
+  
+  %% ============================================================================
+  %% CONDICIONES DE SEGURIDAD Y ABORTO
+  %% ============================================================================
+  
+  SAFE -->|Despresurización<br/>completa<br/>P < 0.3 bar| STANDBY
+  
+  READY -->|E-Stop<br/>Botón ABORTAR| SAFE
+  PURGA -->|E-Stop<br/>Botón ABORTAR| SAFE
+  COLECTOR -->|E-Stop<br/>Falla sensor| SAFE
+  SUPV -->|E-Stop<br/>Fuga crítica ≥20%<br/>Falla crítica| SAFE
+  RECOVERY -->|Error crítico| SAFE
+  
+  FAULT -->|Operador ACK<br/>POST OK| STANDBY
+  SAFE -->|Operador ACK<br/>POST OK| STANDBY
+  
+  %% ============================================================================
+  %% ESTILOS
+  %% ============================================================================
+  
+  classDef bootStyle fill:#e1f5ff,stroke:#0288d1,stroke-width:2px
+  classDef safeStyle fill:#ffebee,stroke:#c62828,stroke-width:3px
+  classDef normalStyle fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+  classDef activeStyle fill:#fff9c4,stroke:#f57c00,stroke-width:2px
+  classDef recoveryStyle fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+  
+  class BOOT,POST,POST_RETRY,CHECK_PREV bootStyle
+  class SAFE,FAULT safeStyle
+  class STANDBY,READY normalStyle
+  class COLECTOR,SUPV,PURGA activeStyle
+  class RECOVERY recoveryStyle
